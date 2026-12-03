@@ -1,0 +1,13 @@
+# CSV files can hold OTP secrets (ykman --config-output, Duo import files) or user data
+# (enrollment results). Keep them out of the repository; only the example is tracked.
+*.csv
+!examples/*.csv
+
+# PSKC files written by ykman oath accounts add --output contain secrets
+*.pskc
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
