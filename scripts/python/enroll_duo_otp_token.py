@@ -18,6 +18,8 @@ SLOT = 2                                   # yubico-otp and hotp-slot: 1 = short
 DIGITS = 6                                 # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 ISSUER = "Duo"                             # hotp-oath: issuer label shown in Yubico Authenticator
 REQUIRE_TOUCH = True                       # hotp-oath: require a touch to generate each code
+OATH_PASSWORD = ""                         # hotp-oath: OATH password, at least 8 characters; needed for FIPS approved mode on FIPS keys
+                                           # "" = ask only when a key needs one (it has a password, or it's a FIPS 140-3 key)
 OTP_SERIAL_FORMAT = "YK{serial}-OTP"       # Duo serial for Yubico OTP tokens; {serial} = the YubiKey serial number
 HOTP_SERIAL_FORMAT = "YK{serial}-HOTP"     # Duo serial for HOTP tokens; {serial} = the YubiKey serial number
 OVERWRITE = False                          # False = stop if the slot or OATH account is already programmed
@@ -37,6 +39,32 @@ def ykman(*args):
         name = " ".join(args[2:4] if args[:1] in (("--device",), ("--reader",)) else args[:2])
         raise RuntimeError(f"ykman {name} failed: {(p.stderr or p.stdout).strip()}")
     return p.stdout
+
+
+_oath_password = OATH_PASSWORD
+
+
+def oath_password(dev):
+    """Return the OATH password for this key, or None if it has none and needs none.
+    A key without a password gets one when OATH_PASSWORD is set, or when it's a FIPS key that isn't in
+    FIPS approved mode yet (FIPS 140-3 keys refuse new OATH accounts until a password is set)."""
+    global _oath_password
+    status = ykman(*dev, "oath", "info")
+    has_password = re.search(r"Password protection:\s*enabled", status) is not None
+    needs_password = re.search(r"FIPS approved:\s*False", status) is not None
+    if not (has_password or needs_password or OATH_PASSWORD):
+        return None
+    if not _oath_password:
+        _oath_password = getpass.getpass("  OATH password (used for every key in this run): ")
+        if not has_password and getpass.getpass("  Confirm the OATH password: ") != _oath_password:
+            _oath_password = ""
+            raise RuntimeError("The OATH passwords don't match.")
+    if not has_password:
+        if len(_oath_password) < 8:
+            _oath_password = ""
+            raise RuntimeError("The OATH password must be at least 8 characters.")
+        ykman(*dev, "oath", "access", "change", "--new-password", _oath_password)
+    return _oath_password
 
 
 def connected_key():
@@ -76,11 +104,13 @@ def enroll(admin, username):
         secret = secrets.token_bytes(20)
         b32 = base64.b32encode(secret).decode()
         if METHOD == "hotp-oath":
-            accounts = [a.strip() for a in ykman(*dev, "oath", "accounts", "list").splitlines()]
+            pw = oath_password(dev)
+            pw_args = ("--password", pw) if pw else ()
+            accounts = [a.strip() for a in ykman(*dev, "oath", "accounts", "list", *pw_args).splitlines()]
             if f"{ISSUER}:{username}" in accounts and not OVERWRITE:
                 raise RuntimeError(f"OATH account {ISSUER}:{username} already exists on YubiKey {yk}.")
             ykman(*dev, "oath", "accounts", "add", "--oath-type", "HOTP", "--digits", str(DIGITS),
-                  "--algorithm", "SHA1", "--counter", "0", "--issuer", ISSUER, "--force",
+                  "--algorithm", "SHA1", "--counter", "0", "--issuer", ISSUER, "--force", *pw_args,
                   *(["--touch"] if REQUIRE_TOUCH else []), username, b32)
         elif METHOD == "hotp-slot":
             ykman(*dev, "otp", "hotp", str(SLOT), b32, "--digits", str(DIGITS), "--force")

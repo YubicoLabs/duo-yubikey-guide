@@ -38,9 +38,9 @@ The YubiKey's OATH application holds up to 64 credentials on firmware 5.7.0 and 
 
 - **Admin roles:** Owner or Administrator to create or edit policies. Owner, Administrator, User Manager, Security Analyst or Help Desk to import and attach tokens. Owner to create an Admin API application or assign tokens and passkeys to other admins.
 - **A protected application with the Universal Prompt turned on.** The traditional iframe prompt reached end of support on March 30, 2024 ([Universal Prompt Update Guide](https://duo.com/docs/universal-prompt)). For a trial lab, Duo Single Sign-On with Duo Directory as the identity store works, and both come with the trial.
-- **YubiKey model:** Yubico OTP and HOTP need a key with OTP and OATH support. Duo says to use the YubiKey 5 or 5 FIPS series if one key will do both FIDO2 and passcodes. Security Key series keys are FIDO-only.
+- **YubiKey model:** Yubico OTP and HOTP need a key with OTP and OATH support. Duo says to use the YubiKey 5 or 5 FIPS series if one key will do both FIDO2 and passcodes. Security Key series keys are FIDO-only. YubiKey 5 FIPS keys with firmware 5.7 are validated under FIPS 140-3: their OATH application needs a password before it accepts accounts (4.3.1), and their OTP slots (Yubico OTP and touch-to-type HOTP) aren't among the validated functions. Keys with firmware 5.4.3 are validated under FIPS 140-2 Level 2: FIPS approved mode needs an OATH password and an access code on both OTP slots, but the key doesn't enforce either (3.1, 4.3.1).
 - **Yubico Authenticator for Desktop:** version 7.5.0 or later, Duo's documented way to program OTP slots. The steps in this guide follow its menus. The current release is 7.5.1 on Windows and 7.5.0 on macOS and Linux ([download Yubico Authenticator](https://www.yubico.com/products/yubico-authenticator/#h-download-yubico-authenticator)).
-- **YubiKey Manager CLI (`ykman`):** version 5.9.x, 5.9.0 or later, for scripting ([ykman releases](https://developers.yubico.com/yubikey-manager/Releases/)). Version 5.9.0 added the `--generate` option used in 4.3.1. The current 5.x release is 5.9.2; on Windows, install `yubikey-manager-5.9.2-win64.msi`. Don't install the 6.0.0 beta listed at the top of that page: its commands differ (see 1.6).
+- **YubiKey Manager CLI (`ykman`):** version 5.9.x, 5.9.0 or later, for scripting ([ykman releases](https://developers.yubico.com/yubikey-manager/Releases/)). Version 5.9.0 added the `--generate` option used in 4.3.2. The current 5.x release is 5.9.2; on Windows, install `yubikey-manager-5.9.2-win64.msi`. Don't install the 6.0.0 beta listed at the top of that page: its commands differ (see 1.6).
 - **Python 3 or PowerShell:** for converting secrets between hex and Base32, and for running the scripts.
 - **Menu labels:** Duo's current admin docs say **Devices → Hardware Tokens**. The YubiKey page still says **2FA Devices → Hardware Tokens**, the older label for the same page.
 
@@ -81,14 +81,14 @@ Each script starts with an `--- Edit these ---` block for the values you might n
 | `scripts/powershell/Add-DuoOtpToken.ps1` | Program YubiKeys, import tokens into Duo and attach them to users (single key or bulk) | 4.6 |
 | `scripts/powershell/Remove-DuoOtpToken.ps1` | List, detach or delete a user's OTP/HOTP tokens through the Admin API | 6.3 |
 | `scripts/powershell/yubiotp2duo.ps1` | Convert a ykman `--config-output` file into Duo YubiKey AES import lines | 3.3 |
-| `scripts/powershell/New-HotpSecret.ps1` | Generate an HOTP secret in hex and Base32 | 4.2.1, 4.3.1 |
-| `scripts/powershell/ConvertFrom-Base32Secret.ps1` | Convert a Base32 secret to hex for Duo | 4.3.1 |
-| `scripts/powershell/Add-HotpOathAccount.ps1` | Generate an HOTP secret, add it to the YubiKey's OATH application and print the Duo import line | 4.3.1 |
+| `scripts/powershell/New-HotpSecret.ps1` | Generate an HOTP secret in hex and Base32 | 4.2.1, 4.3.2 |
+| `scripts/powershell/ConvertFrom-Base32Secret.ps1` | Convert a Base32 secret to hex for Duo | 4.3.2 |
+| `scripts/powershell/Add-HotpOathAccount.ps1` | Generate an HOTP secret, add it to the YubiKey's OATH application and print the Duo import line | 4.3.2 |
 | `scripts/python/enroll_duo_otp_token.py` | Python version of `Add-DuoOtpToken.ps1` | 4.6 |
 | `scripts/python/remove_duo_otp_token.py` | Python version of `Remove-DuoOtpToken.ps1` | 6.3 |
 | `scripts/python/yubiotp2duo.py` | Python version of `yubiotp2duo.ps1` | 3.3 |
-| `scripts/python/new_hotp_secret.py` | Python version of `New-HotpSecret.ps1` | 4.2.1, 4.3.1 |
-| `scripts/python/base32_to_hex.py` | Python version of `ConvertFrom-Base32Secret.ps1` | 4.3.1 |
+| `scripts/python/new_hotp_secret.py` | Python version of `New-HotpSecret.ps1` | 4.2.1, 4.3.2 |
+| `scripts/python/base32_to_hex.py` | Python version of `ConvertFrom-Base32Secret.ps1` | 4.3.2 |
 | `scripts/python/requirements.txt` | Python dependency (`duo_client`) for the Admin API scripts | 6.3, 4.6 |
 | `examples/users-example.csv` | Sample input for bulk enrollment | 4.6 |
 
@@ -109,9 +109,9 @@ The ykman commands and scripts in this guide work with a YubiKey on USB or on an
 
 - `ykman list` and `ykman list --serials` show only USB keys. For a key on a reader, `ykman --reader "<reader name>" info` shows its serial number.
 - `--reader` can't be combined with `--device`.
-- The enrollment scripts (4.6) and the HOTP one-step script (4.3.1) have a reader variable (`$Reader` or `READER`). Leave it empty for USB. The converters and the Admin API scripts don't talk to the YubiKey, so they work the same either way.
+- The enrollment scripts (4.6) and the HOTP one-step script (4.3.2) have a reader variable (`$Reader` or `READER`). Leave it empty for USB. The converters and the Admin API scripts don't talk to the YubiKey, so they work the same either way.
 - On Windows, `ykman fido` commands need an Administrator PowerShell window over NFC too.
-- A YubiKey 5 FIPS in FIPS-approved mode can't manage OATH over NFC without SCP11; ykman reports "Unable to manage OATH over NFC without SCP". Program it over USB.
+- A YubiKey 5 FIPS key with firmware 5.7 (FIPS 140-3) accepts an OATH password and new OATH accounts over NFC only through a secure channel (SCP03 or SCP11). ykman uses SCP11b automatically when the key has an SCP11b key; otherwise it reports "Unable to manage OATH over NFC without SCP". Program these keys over USB.
 - Signing in works differently from programming. Codes from an OTP slot are typed only over USB; desktop NFC readers don't type them. Over NFC, a phone reads the code from the slot set up for NDEF (`ykman otp ndef <slot>`). Yubico Authenticator on a phone reads OATH codes (4.3) over NFC.
 - ykman 6, currently in beta, drops `--reader` and finds NFC keys automatically; you select them with `--device SERIAL`. This guide uses ykman 5.9.
 
@@ -224,6 +224,7 @@ To program, import and attach keys in one step, either one key or many in bulk, 
 - **Slot 2** fires on a long touch (2–5 s). It ships blank.
 - If you overwrite the factory credential in slot 1, it can't be recovered. Any service that used it stops working until you upload a new credential to YubiCloud.
 - **Recommendation:** program the Duo credential in slot 2, then swap the slots (3.4). The Duo credential ends up on the short touch, which is easier for users, and the factory credential moves to the long touch instead of being overwritten.
+- **FIPS 140-2 Level 2 keys (firmware 5.4.3):** FIPS approved mode requires an access code on both OTP slots, including the one Duo doesn't use. It's required but not enforced: the key accepts slot configurations without one. Set the codes with `ykman otp settings <slot> --new-access-code <12 hex characters>` after you program and swap the slots, because a swap needs the codes removed first (3.4). On 5.7 keys the OTP slots aren't FIPS 140-3 validated, so there's nothing to set.
 - Check what's already programmed: `ykman otp info`.
 
 ### 3.2. Program the slot with Yubico Authenticator (Duo's documented method)
@@ -530,10 +531,14 @@ To program, import and attach keys in one step, either one key or many in bulk, 
 | Touch requirement | Always | Optional |
 | Counter drift risk | Every accidental touch moves the counter forward | Every generated code moves the counter forward |
 | Program it with | Yubico Authenticator (**Slots**) or `ykman otp hotp` | Yubico Authenticator (**Add account**) or `ykman oath accounts add --oath-type HOTP` |
+| FIPS 140-3 keys (firmware 5.7) | The OTP slots aren't among the FIPS 140-3 validated functions | Validated; set an OATH password first (4.3.1). Required and enforced |
+| FIPS 140-2 Level 2 keys (firmware 5.4.3) | Validated; set an access code on both OTP slots (3.1). Required but not enforced | Validated; set an OATH password (4.3.1). Required but not enforced |
 
 ### 4.2. OATH-HOTP touch-to-type
 
 The secret goes in OTP slot 1 or 2. When the user touches the key, it types the code and presses Enter. Use slot 2 if slot 1 still holds a Yubico OTP credential (3.1).
+
+On a FIPS 140-2 Level 2 key (firmware 5.4.3), also set an access code on both OTP slots after programming (3.1). It's required for FIPS approved mode but not enforced.
 
 #### 4.2.1. Generate the secret
 
@@ -626,7 +631,50 @@ The secret is stored as an account in the YubiKey's OATH application. To sign in
 
 Yubico Authenticator stores both TOTP and HOTP accounts. Authenticator codes for websites are usually TOTP, and **Time based** (TOTP) is the app's default when you add an account, so the Duo account must be set to **Counter based** (HOTP).
 
-#### 4.3.1. Generate the secret and add the account
+On a YubiKey 5 FIPS key with firmware 5.7 or 5.4.3, start with 4.3.1. On any other key, start with 4.3.2.
+
+#### 4.3.1. Enable FIPS approved mode (YubiKey 5 FIPS keys)
+
+YubiKey 5 FIPS keys need an OATH password for their OATH application to run in FIPS approved mode. What happens without one depends on the firmware ([Yubico: FIPS 140-3 Configuration](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/fips-140-3-nist-requirement.html), [Yubico: FIPS Version Changes and Requirements Comparison](https://docs.yubico.com/hardware/yubikey/yk-tech-manual/yk5-fips-140-compare.html)):
+
+- **Firmware 5.7 (FIPS 140-3): required and enforced.** The key ships with FIPS approved mode off, and its OATH application refuses to add accounts until the password is set.
+- **Firmware 5.4.3 (FIPS 140-2 Level 2): required but not enforced.** The key, ykman and Yubico Authenticator let you add accounts without a password, and nothing warns you, but the OATH application isn't in FIPS approved mode until you set one.
+- **Firmware 5.4.2 (FIPS 140-2 Level 1):** Yubico lists no OATH password requirement, only a secure channel when you write accounts over NFC.
+
+Skip this step on keys that aren't YubiKey 5 FIPS keys.
+
+**Check the key.** `ykman info` shows the firmware version. On a 5.7 key it also shows a **FIPS approved applications** list, where `OATH: False` means this step is still needed, and Yubico Authenticator shows the key as **FIPS capable** until then and **FIPS approved** after. Neither tool shows a FIPS status for 5.4 keys, so go by the firmware version.
+
+**Choose the password.** Use at least 8 characters; letters, numbers and special characters are allowed. Yubico's documentation asks for an access code of at least 14 bytes. That limit applies to the key the YubiKey stores, not to the password you type: ykman and Yubico Authenticator turn the password into a 16-byte key, so an 8-character password meets it. On a 5.7 key the password can be changed but not removed; on a 5.4.3 key, removing it takes the OATH application out of FIPS approved mode. If the password is forgotten, the only way back is to reset the OATH application, which deletes every account on it.
+
+**Set it over USB.** Over NFC, a 5.7 key accepts the password only through a secure channel (1.6), and Yubico's FIPS 140-2 guidance also calls for a secure channel when you write OATH data over NFC.
+
+**With ykman:**
+
+**PowerShell (Windows) or bash (Linux or macOS):** the same commands work in either shell.
+
+```bash
+ykman oath access change   # asks for the new password twice
+ykman oath info            # check: FIPS approved: True, Password protection: enabled
+```
+
+**With Yubico Authenticator:**
+
+1. Insert the YubiKey and open **Accounts**. On a 5.7 key without a password, **Add account** is unavailable and shows **Set a password**.
+2. Under **Manage**, select **Set password**. In a narrow window, **Manage** is behind the menu icon at the upper right.
+3. Enter the password in **New password** and **Confirm password**, then click **Save**.
+4. **Add account** is now available. Continue with 4.3.2.
+
+**After this step:** Yubico Authenticator asks for the password before it shows the accounts, and the user can select **Remember password** to store it on that computer. ykman commands ask for it too, or take it with `--password`. If you set the password before you hand over the key, give it to the user through a different channel, as with the FIDO2 PIN (2.5). The enrollment scripts (4.6) can set it for you.
+
+**Remembering the password.** Both tools can store the OATH password on a computer so the user doesn't type it every time:
+
+- **Yubico Authenticator:** select **Remember password** when you unlock the key. To remove it, open **Manage password** and click **Clear saved password**.
+- **ykman:** run `ykman oath access remember`, or add `--remember` to a command that asks for the password. `ykman oath access forget` removes it (`--all` removes it for every key), and `ykman oath info` says whether it's remembered.
+
+Neither tool stores the password itself. Each stores the 16-byte key derived from it, encrypted with a key held in the operating system's credential store: Windows Credential Manager, the macOS Keychain or the Linux Secret Service. If no credential store is available, remembering fails. Anyone who can use that computer account and has the YubiKey can then read codes without the password, so don't remember it on shared computers. Remembering changes nothing on the YubiKey, including its FIPS approved mode.
+
+#### 4.3.2. Generate the secret and add the account
 
 Neither Duo nor Yubico Authenticator generates this secret. Duo expects you to supply the seed for an imported token, and Yubico Authenticator's add-account form expects a secret provided by the service ([Yubico Authenticator: OATH](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/oath.html)). Use one of the three options below. Each one leaves the account on the key and gives you the secret in hex for Duo.
 
@@ -653,7 +701,7 @@ $hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
 "BASE32 (YubiKey): $b32"
 ```
 
-Keep the hex value for Duo (4.3.2). Then add the account with either the app or ykman, not both.
+Keep the hex value for Duo (4.3.3). Then add the account with either the app or ykman, not both.
 
 In Yubico Authenticator:
 
@@ -801,13 +849,13 @@ if ($LASTEXITCODE -ne 0) { throw 'ykman oath accounts add failed, so there is no
 Remove-Variable bytes, bits, b32, hex
 ```
 
-The secret goes to ykman in a variable, so nobody types or pastes it. PowerShell's history records the variable name, not the value. Copy the printed Duo import line into Duo's **CSV token data** box (4.3.2) before you close the window. The last line clears the secret from the session.
+The secret goes to ykman in a variable, so nobody types or pastes it. PowerShell's history records the variable name, not the value. Copy the printed Duo import line into Duo's **CSV token data** box (4.3.3) before you close the window. The last line clears the secret from the session.
 
 **Check the account type.** Whichever option you used, `ykman oath accounts list --oath-type` should show the account as HOTP. If it shows TOTP, the account was added as **Time based**: delete it and add it again as **Counter based**.
 
-**Optional:** set a password on the OATH application with `ykman oath access change`. Yubico Authenticator then asks for it before it shows codes. The enrollment scripts (4.6) can't program a key whose OATH application has a password.
+**OATH password:** required on FIPS 140-3 keys (4.3.1). On other keys it's optional, and you set it the same way. Once it's set, Yubico Authenticator asks for it before it shows codes, and ykman asks for it or takes it with `--password`.
 
-#### 4.3.2. Import the token into Duo
+#### 4.3.3. Import the token into Duo
 
 1. Go to **Devices → Hardware Tokens** and click **Import Hardware Tokens**.
 2. In **Token type**, choose **HOTP 6-digit**, or **HOTP 8-digit** if the key uses 8 digits.
@@ -816,14 +864,14 @@ The secret goes to ykman in a variable, so nobody types or pastes it. PowerShell
 
 Serial and API details are the same as for touch-to-type (4.2.3).
 
-#### 4.3.3. Attach the token to the user
+#### 4.3.4. Attach the token to the user
 
 1. Go to **Users → Users**, open the user, scroll to the **Hardware Tokens** table and click **Add Hardware Token**.
 2. Pick the token by serial number (you can type to search), then click **Attach**.
 
-#### 4.3.4. Test it
+#### 4.3.5. Test it
 
-Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the hardware token passcode option. In Yubico Authenticator, click **Calculate** on the `Duo` account (touch the key if **Require touch** is on), type the code, and click **Verify**. The Authentication Log shows the factor as `hardware_token`.
+Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the hardware token passcode option. In Yubico Authenticator, enter the OATH password if the key has one, click **Calculate** on the `Duo` account (touch the key if **Require touch** is on), type the code, and click **Verify**. The Authentication Log shows the factor as `hardware_token`.
 
 ### 4.4. Resynchronize when codes stop working
 
@@ -848,7 +896,7 @@ These scripts handle the whole enrollment for each key. They program the YubiKey
 - You need an Admin API application with **Grant resource - Read** and **Grant resource - Write** (setup steps in 6.3).
 - ykman 5.x must be on the PATH. The Python script also needs `pip install duo_client`.
 - Run the scripts from your working folder; the results CSV is written there.
-- The scripts can't answer ykman prompts. For OATH-HOTP in Yubico Authenticator, the OATH application must not have a password set.
+- The scripts can't answer ykman prompts, so they pass the OATH password to ykman themselves. For OATH-HOTP in Yubico Authenticator, set the OATH password variable (`$OathPassword` or `OATH_PASSWORD`), or leave it empty and the script asks for it once per run, only if a key needs one.
 - To program keys on an NFC reader instead of USB, set the reader variable (`$Reader` or `READER`) to part of the reader's name. The prompts then ask you to place each key on the reader (see 1.6).
 
 **Scenario 1: one key.** Set the username variable, leave the bulk CSV variable empty, and run the script. When it asks, connect only that user's YubiKey and press Enter.
@@ -867,16 +915,18 @@ akhan
 1. Looks up the Duo user, and stops if the user doesn't exist.
 2. Checks that exactly one YubiKey is connected and reads its serial number.
 3. Stops if the OTP slot, or the OATH account `Duo:<username>`, is already programmed, unless overwrite is turned on.
-4. Generates new secrets in memory and programs the key.
-5. Creates the token in Duo (`POST /admin/v1/tokens`). The token serial comes from the serial format variables, which default to `YK<serial>-OTP` for Yubico OTP and `YK<serial>-HOTP` for HOTP.
-6. Attaches the token to the user (`POST /admin/v1/users/[user_id]/tokens`).
-7. Adds a row to the results CSV with the username, YubiKey serial, Duo token type, serial and ID, and status. It never writes secrets.
+4. For OATH-HOTP in Yubico Authenticator, uses the OATH password: unlocks a key that already has one, and sets it on a key that has none when the password variable is set or when the key is a FIPS 140-3 key (4.3.1). On 5.4.3 keys, set the password variable, because ykman doesn't report their FIPS status.
+5. Generates new secrets in memory and programs the key.
+6. Creates the token in Duo (`POST /admin/v1/tokens`). The token serial comes from the serial format variables, which default to `YK<serial>-OTP` for Yubico OTP and `YK<serial>-HOTP` for HOTP.
+7. Attaches the token to the user (`POST /admin/v1/users/[user_id]/tokens`).
+8. Adds a row to the results CSV with the username, YubiKey serial, Duo token type, serial and ID, and status. It never writes secrets.
 
 Things to know:
 
-- Secrets exist only in memory and are passed to ykman for that one call. While ykman runs, its arguments (including the new secret) are visible to other processes on the same computer, so run the scripts on a trusted admin workstation.
+- Secrets exist only in memory and are passed to ykman for that one call. While ykman runs, its arguments (including the new secret and the OATH password) are visible to other processes on the same computer, so run the scripts on a trusted admin workstation.
 - If a key fails at the Duo step, it has already been programmed. Fix the cause, then run the script again for that user with overwrite turned on.
 - Duo rejects a token serial that already exists (error 40003), for example when the same YubiKey is enrolled twice. Delete the old token first (6.2 or 6.3), or change the serial format.
+- The scripts don't set OTP slot access codes. On FIPS 140-2 Level 2 keys (firmware 5.4.3), set them afterwards (3.1).
 
 **Python (Windows, Linux or macOS).** Install the client library once with `pip install duo_client` (on Windows: `py -m pip install duo_client`). Save the script as `enroll_duo_otp_token.py` in your working folder and edit the variables. Then run `python3 enroll_duo_otp_token.py` from a terminal opened in that folder (on Windows: `py enroll_duo_otp_token.py`).
 
@@ -901,6 +951,8 @@ SLOT = 2                                   # yubico-otp and hotp-slot: 1 = short
 DIGITS = 6                                 # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 ISSUER = "Duo"                             # hotp-oath: issuer label shown in Yubico Authenticator
 REQUIRE_TOUCH = True                       # hotp-oath: require a touch to generate each code
+OATH_PASSWORD = ""                         # hotp-oath: OATH password, at least 8 characters; needed for FIPS approved mode on FIPS keys
+                                           # "" = ask only when a key needs one (it has a password, or it's a FIPS 140-3 key)
 OTP_SERIAL_FORMAT = "YK{serial}-OTP"       # Duo serial for Yubico OTP tokens; {serial} = the YubiKey serial number
 HOTP_SERIAL_FORMAT = "YK{serial}-HOTP"     # Duo serial for HOTP tokens; {serial} = the YubiKey serial number
 OVERWRITE = False                          # False = stop if the slot or OATH account is already programmed
@@ -920,6 +972,32 @@ def ykman(*args):
         name = " ".join(args[2:4] if args[:1] in (("--device",), ("--reader",)) else args[:2])
         raise RuntimeError(f"ykman {name} failed: {(p.stderr or p.stdout).strip()}")
     return p.stdout
+
+
+_oath_password = OATH_PASSWORD
+
+
+def oath_password(dev):
+    """Return the OATH password for this key, or None if it has none and needs none.
+    A key without a password gets one when OATH_PASSWORD is set, or when it's a FIPS key that isn't in
+    FIPS approved mode yet (FIPS 140-3 keys refuse new OATH accounts until a password is set)."""
+    global _oath_password
+    status = ykman(*dev, "oath", "info")
+    has_password = re.search(r"Password protection:\s*enabled", status) is not None
+    needs_password = re.search(r"FIPS approved:\s*False", status) is not None
+    if not (has_password or needs_password or OATH_PASSWORD):
+        return None
+    if not _oath_password:
+        _oath_password = getpass.getpass("  OATH password (used for every key in this run): ")
+        if not has_password and getpass.getpass("  Confirm the OATH password: ") != _oath_password:
+            _oath_password = ""
+            raise RuntimeError("The OATH passwords don't match.")
+    if not has_password:
+        if len(_oath_password) < 8:
+            _oath_password = ""
+            raise RuntimeError("The OATH password must be at least 8 characters.")
+        ykman(*dev, "oath", "access", "change", "--new-password", _oath_password)
+    return _oath_password
 
 
 def connected_key():
@@ -959,11 +1037,13 @@ def enroll(admin, username):
         secret = secrets.token_bytes(20)
         b32 = base64.b32encode(secret).decode()
         if METHOD == "hotp-oath":
-            accounts = [a.strip() for a in ykman(*dev, "oath", "accounts", "list").splitlines()]
+            pw = oath_password(dev)
+            pw_args = ("--password", pw) if pw else ()
+            accounts = [a.strip() for a in ykman(*dev, "oath", "accounts", "list", *pw_args).splitlines()]
             if f"{ISSUER}:{username}" in accounts and not OVERWRITE:
                 raise RuntimeError(f"OATH account {ISSUER}:{username} already exists on YubiKey {yk}.")
             ykman(*dev, "oath", "accounts", "add", "--oath-type", "HOTP", "--digits", str(DIGITS),
-                  "--algorithm", "SHA1", "--counter", "0", "--issuer", ISSUER, "--force",
+                  "--algorithm", "SHA1", "--counter", "0", "--issuer", ISSUER, "--force", *pw_args,
                   *(["--touch"] if REQUIRE_TOUCH else []), username, b32)
         elif METHOD == "hotp-slot":
             ykman(*dev, "otp", "hotp", str(SLOT), b32, "--digits", str(DIGITS), "--force")
@@ -1040,6 +1120,8 @@ $Slot             = 2                                # YubicoOTP and HotpSlot: 1
 $Digits           = 6                                # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 $Issuer           = 'Duo'                            # HotpOath: issuer label shown in Yubico Authenticator
 $RequireTouch     = $true                            # HotpOath: require a touch to generate each code
+$OathPassword     = ''                               # HotpOath: OATH password, at least 8 characters; needed for FIPS approved mode on FIPS keys
+                                                     # '' = ask only when a key needs one (it has a password, or it's a FIPS 140-3 key)
 $OtpSerialFormat  = 'YK{0}-OTP'                      # Duo serial for Yubico OTP tokens; {0} = the YubiKey serial number
 $HotpSerialFormat = 'YK{0}-HOTP'                     # Duo serial for HOTP tokens; {0} = the YubiKey serial number
 $Overwrite        = $false                           # $false = stop if the slot or OATH account is already programmed
@@ -1089,6 +1171,35 @@ function Invoke-Ykman([string[]]$YkArgs) {
         throw "ykman $name failed: $($out -join ' ')"
     }
     $out -join "`n"
+}
+
+function Read-Plain([string]$Prompt) {
+    $secure = Read-Host $Prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+$script:OathPw = $OathPassword
+function Get-OathPassword([string[]]$Dev) {
+    # Returns the OATH password for this key, or $null if it has none and needs none. A key without a password
+    # gets one when $OathPassword is set, or when it's a FIPS key that isn't in FIPS approved mode yet
+    # (FIPS 140-3 keys refuse new OATH accounts until a password is set).
+    $status = Invoke-Ykman ($Dev + @('oath', 'info'))
+    $hasPassword = $status -match 'Password protection:\s*enabled'
+    $needsPassword = $status -match 'FIPS approved:\s*False'
+    if (-not ($hasPassword -or $needsPassword -or $OathPassword)) { return $null }
+    if (-not $script:OathPw) {
+        $script:OathPw = Read-Plain '  OATH password (used for every key in this run)'
+        if (-not $hasPassword -and (Read-Plain '  Confirm the OATH password') -ne $script:OathPw) {
+            $script:OathPw = ''
+            throw "The OATH passwords don't match."
+        }
+    }
+    if (-not $hasPassword) {
+        if ($script:OathPw.Length -lt 8) { $script:OathPw = ''; throw 'The OATH password must be at least 8 characters.' }
+        $null = Invoke-Ykman ($Dev + @('oath', 'access', 'change', '--new-password', $script:OathPw))
+    }
+    $script:OathPw
 }
 
 function Invoke-DuoAdminApi {
@@ -1166,13 +1277,15 @@ function Add-DuoOtpTokenForUser([string]$User) {
         $secret = New-RandomBytes 20
         $b32 = ConvertTo-Base32 $secret
         if ($Method -eq 'HotpOath') {
-            $accounts = (Invoke-Ykman ($dev + @('oath', 'accounts', 'list'))) -split "`n" | ForEach-Object { $_.Trim() }
+            $pw = Get-OathPassword $dev
+            $pwArgs = @(); if ($pw) { $pwArgs = @('--password', $pw) }
+            $accounts = (Invoke-Ykman ($dev + @('oath', 'accounts', 'list') + $pwArgs)) -split "`n" | ForEach-Object { $_.Trim() }
             if (-not $Overwrite -and $accounts -contains "${Issuer}:$User") {
                 throw "OATH account ${Issuer}:$User already exists on YubiKey $yk."
             }
             $touch = @(); if ($RequireTouch) { $touch = @('--touch') }
             $null = Invoke-Ykman ($dev + @('oath', 'accounts', 'add', '--oath-type', 'HOTP', '--digits', "$Digits", '--algorithm', 'SHA1',
-                    '--counter', '0', '--issuer', $Issuer, '--force') + $touch + @($User, $b32))
+                    '--counter', '0', '--issuer', $Issuer, '--force') + $pwArgs + $touch + @($User, $b32))
         } else {
             $null = Invoke-Ykman ($dev + @('otp', 'hotp', "$Slot", $b32, '--digits', "$Digits", '--force'))
         }
@@ -1218,7 +1331,7 @@ foreach ($u in $users) {
 }
 ```
 
-After a run, check the results CSV and confirm the tokens under **Devices → Hardware Tokens**. Then test a sign-in for at least one user (3.7, 4.2.5 or 4.3.4).
+After a run, check the results CSV and confirm the tokens under **Devices → Hardware Tokens**. Then test a sign-in for at least one user (3.7, 4.2.5 or 4.3.5).
 
 ## 5. Enforcing YubiKeys
 
@@ -1335,6 +1448,8 @@ ykman otp delete "$SLOT"
 ykman oath accounts delete "$USER_NAME"
 ```
 
+If a slot has an access code, run `ykman otp --access-code <code> delete <slot>` instead. If the key has an OATH password, ykman asks for it, or add `--password`. On a FIPS 140-3 key the password can't be removed: before you reissue the key, run `ykman oath reset`, which deletes every OATH account and the password, then set a new password for the next user (4.3.1).
+
 Never reuse a seed. Program new secrets and import a new token for the next user.
 
 ### 6.3. Remove OTP and HOTP tokens with the Admin API
@@ -1357,7 +1472,7 @@ The Admin API can list a user's hardware tokens, then either detach one from tha
 3. Dry run is on by default: they print what they would do and change nothing. Set it to false to make the change.
 4. The secret key variable is empty by default, so the script asks for the key instead of storing it in the file.
 
-Serial values: the serial the token was imported with, for example `YK31234567-OTP` (3.5) or `YK31234567-HOTP` (4.2.3 or 4.3.2). Tokens imported with a Public ID as the serial keep it (modhex, for example `vvcccc...`).
+Serial values: the serial the token was imported with, for example `YK31234567-OTP` (3.5) or `YK31234567-HOTP` (4.2.3 or 4.3.3). Tokens imported with a Public ID as the serial keep it (modhex, for example `vvcccc...`).
 
 **Python (Windows, Linux or macOS).** Install Duo's client library once with `pip install duo_client` (on Windows: `py -m pip install duo_client`). Save the script as `remove_duo_otp_token.py` in your working folder and edit the variables. Then run `python3 remove_duo_otp_token.py` from a terminal opened in that folder (on Windows: `py remove_duo_otp_token.py`).
 
@@ -1575,6 +1690,7 @@ If the API is rate-limiting you, it returns HTTP 429 with error code 42901.
 - Never email seed files or store them in a ticketing system.
 - Record only the token serial, the YubiKey serial and the user for inventory. Never record secrets.
 - If seeds may have been exposed, treat it as a credential compromise. Reprogram the keys, delete the tokens and import new ones.
+- Give users their OATH password (4.3.1) through a different channel from the key, as with a FIDO2 PIN.
 
 ### 7.6. Before the trial ends
 
@@ -1591,6 +1707,8 @@ Most failures come from one of four things: the effective policy, the secret's e
 | Prompt says "You don't have an authentication option that would allow you to access this application" before it asks for a token | A Duo Directory user with no Duo password signs in to a Duo SSO application, such as Duo Central. Without a password the sign-in must be passwordless, and OTP tokens only work as a second factor | Go to **Policies → User Enrollment and Account Management**, turn on **Require password** under **Duo Directory password**, and click **Save Policy**. On the user's page, click **Edit**, then **Create temporary password**. The user signs in with it, verifies with the token and sets a new password |
 | "Your account does not have access to this application" | The application's **User access** setting doesn't include the user. New applications may not let existing users authenticate | Put the user in a group (**Users → Groups**). Open the application, choose **Enable only for permitted groups** under **User access**, select the group and save |
 | HOTP code rejected | Counter drift, wrong encoding (Base32 sent to Duo or hex sent to ykman), 6/8-digit mismatch, or a non-SHA-1 account | Resync. Confirm Duo got hex and the key got Base32. Make the Duo token type match `--digits`. Use SHA-1 |
+| Can't add an OATH account: ykman says "YubiKey FIPS must be in FIPS approved mode prior to adding accounts", or Add account in Yubico Authenticator shows Set a password | FIPS 140-3 key (firmware 5.7) whose OATH application has no password yet | Set the OATH password (4.3.1), then add the account |
+| ykman says "Unable to manage OATH over NFC without SCP" | FIPS 140-3 key on an NFC reader, and ykman found no SCP11b key to use | Program the key over USB (1.6) |
 | Touch-to-type code arrives garbled | Keyboard layout (for example AZERTY digits), or a form that drops fast input | `ykman otp settings <slot> --use-numeric-keypad`, or slow output with `--pacing 20` |
 | Security key option missing or enrollment fails | Roaming authenticator not allowed, unsupported browser, embedded browser without Duo Desktop, or a U2F-only key | Allow the method, use a supported browser, install Duo Desktop for thick clients, use a FIDO2 key |
 | Key stops working after you turn on user verification | No PIN set, or the key was registered before UV was required | Set a PIN, then remove the key and register it again (Duo KB article 8091) |

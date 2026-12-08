@@ -17,6 +17,8 @@ $Slot             = 2                                # YubicoOTP and HotpSlot: 1
 $Digits           = 6                                # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 $Issuer           = 'Duo'                            # HotpOath: issuer label shown in Yubico Authenticator
 $RequireTouch     = $true                            # HotpOath: require a touch to generate each code
+$OathPassword     = ''                               # HotpOath: OATH password, at least 8 characters; needed for FIPS approved mode on FIPS keys
+                                                     # '' = ask only when a key needs one (it has a password, or it's a FIPS 140-3 key)
 $OtpSerialFormat  = 'YK{0}-OTP'                      # Duo serial for Yubico OTP tokens; {0} = the YubiKey serial number
 $HotpSerialFormat = 'YK{0}-HOTP'                     # Duo serial for HOTP tokens; {0} = the YubiKey serial number
 $Overwrite        = $false                           # $false = stop if the slot or OATH account is already programmed
@@ -66,6 +68,35 @@ function Invoke-Ykman([string[]]$YkArgs) {
         throw "ykman $name failed: $($out -join ' ')"
     }
     $out -join "`n"
+}
+
+function Read-Plain([string]$Prompt) {
+    $secure = Read-Host $Prompt -AsSecureString
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
+$script:OathPw = $OathPassword
+function Get-OathPassword([string[]]$Dev) {
+    # Returns the OATH password for this key, or $null if it has none and needs none. A key without a password
+    # gets one when $OathPassword is set, or when it's a FIPS key that isn't in FIPS approved mode yet
+    # (FIPS 140-3 keys refuse new OATH accounts until a password is set).
+    $status = Invoke-Ykman ($Dev + @('oath', 'info'))
+    $hasPassword = $status -match 'Password protection:\s*enabled'
+    $needsPassword = $status -match 'FIPS approved:\s*False'
+    if (-not ($hasPassword -or $needsPassword -or $OathPassword)) { return $null }
+    if (-not $script:OathPw) {
+        $script:OathPw = Read-Plain '  OATH password (used for every key in this run)'
+        if (-not $hasPassword -and (Read-Plain '  Confirm the OATH password') -ne $script:OathPw) {
+            $script:OathPw = ''
+            throw "The OATH passwords don't match."
+        }
+    }
+    if (-not $hasPassword) {
+        if ($script:OathPw.Length -lt 8) { $script:OathPw = ''; throw 'The OATH password must be at least 8 characters.' }
+        $null = Invoke-Ykman ($Dev + @('oath', 'access', 'change', '--new-password', $script:OathPw))
+    }
+    $script:OathPw
 }
 
 function Invoke-DuoAdminApi {
@@ -143,13 +174,15 @@ function Add-DuoOtpTokenForUser([string]$User) {
         $secret = New-RandomBytes 20
         $b32 = ConvertTo-Base32 $secret
         if ($Method -eq 'HotpOath') {
-            $accounts = (Invoke-Ykman ($dev + @('oath', 'accounts', 'list'))) -split "`n" | ForEach-Object { $_.Trim() }
+            $pw = Get-OathPassword $dev
+            $pwArgs = @(); if ($pw) { $pwArgs = @('--password', $pw) }
+            $accounts = (Invoke-Ykman ($dev + @('oath', 'accounts', 'list') + $pwArgs)) -split "`n" | ForEach-Object { $_.Trim() }
             if (-not $Overwrite -and $accounts -contains "${Issuer}:$User") {
                 throw "OATH account ${Issuer}:$User already exists on YubiKey $yk."
             }
             $touch = @(); if ($RequireTouch) { $touch = @('--touch') }
             $null = Invoke-Ykman ($dev + @('oath', 'accounts', 'add', '--oath-type', 'HOTP', '--digits', "$Digits", '--algorithm', 'SHA1',
-                    '--counter', '0', '--issuer', $Issuer, '--force') + $touch + @($User, $b32))
+                    '--counter', '0', '--issuer', $Issuer, '--force') + $pwArgs + $touch + @($User, $b32))
         } else {
             $null = Invoke-Ykman ($dev + @('otp', 'hotp', "$Slot", $b32, '--digits', "$Digits", '--force'))
         }
