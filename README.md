@@ -8,19 +8,19 @@ Duo handles each YubiKey interface as a separate authenticator. FIDO2 becomes a 
 | --- | --- | --- | --- | --- |
 | FIDO2 / WebAuthn | FIDO2 application | Passkey (roaming authenticator) | User self-enrolls; admin can pre-enroll keys | Yes |
 | Yubico OTP | OTP slot 1 or 2 | Hardware token, YubiKey AES (`yk`) | Admin: import + attach | No |
-| OATH-HOTP read in Yubico Authenticator | OATH application | Hardware token, HOTP 6/8-digit (`h6`/`h8`) | Admin: import + attach | No |
 | OATH-HOTP touch-to-type | OTP slot 1 or 2 | Hardware token, HOTP 6/8-digit (`h6`/`h8`) | Admin: import + attach | No |
+| OATH-HOTP in Yubico Authenticator | OATH application | Hardware token, HOTP 6/8-digit (`h6`/`h8`) | Admin: import + attach | No |
 
 ### 1.1. How the three OTP options differ
 
 The two HOTP options run the same algorithm and use the same Duo token type. What differs is where the secret is stored on the key and how the code reaches the login field.
 
-|  | Yubico OTP | OATH-HOTP in Yubico Authenticator | OATH-HOTP touch-to-type |
+|  | Yubico OTP | OATH-HOTP touch-to-type | OATH-HOTP in Yubico Authenticator |
 | --- | --- | --- | --- |
 | Algorithm | Yubico's format: 44-character modhex string, AES-128 encrypted | Standard OATH HOTP (RFC 4226), 6 or 8 digits | Standard OATH HOTP (RFC 4226), 6 or 8 digits |
-| How the code gets in | Touch the key; it types the OTP and presses Enter | User reads the code in the app (USB or NFC) and types it | Touch the key; it types the digits and presses Enter |
-| Credentials per key | One per slot | Up to 64 on YubiKey 5 firmware 5.7 and later; 32 on earlier firmware. TOTP and HOTP accounts share this limit | One per slot |
-| Counter drift | None; never needs a resync | Each code generated advances the counter | Every touch advances the counter, even accidental ones |
+| How the code gets in | Touch the key; it types the OTP and presses Enter | Touch the key; it types the digits and presses Enter | User clicks Calculate on the account in the app (USB or NFC) and types the code |
+| Credentials per key | One per slot | One per slot | Up to 64 on YubiKey 5 firmware 5.7 and later; 32 on earlier firmware. TOTP and HOTP accounts share this limit |
+| Counter drift | None; never needs a resync | Every touch advances the counter, even accidental ones | Each code generated advances the counter |
 
 Yubico OTP and touch-to-type HOTP share the same two OTP slots, so one key can hold one of each. The OATH application is separate from those slots. None of the three resists phishing.
 
@@ -40,7 +40,7 @@ The YubiKey's OATH application holds up to 64 credentials on firmware 5.7.0 and 
 - **A protected application with the Universal Prompt turned on.** The traditional iframe prompt reached end of support on March 30, 2024 ([Universal Prompt Update Guide](https://duo.com/docs/universal-prompt)). For a trial lab, Duo Single Sign-On with Duo Directory as the identity store works, and both come with the trial.
 - **YubiKey model:** Yubico OTP and HOTP need a key with OTP and OATH support. Duo says to use the YubiKey 5 or 5 FIPS series if one key will do both FIDO2 and passcodes. Security Key series keys are FIDO-only.
 - **Yubico Authenticator for Desktop:** version 7.5.0 or later, Duo's documented way to program OTP slots. The steps in this guide follow its menus. The current release is 7.5.1 on Windows and 7.5.0 on macOS and Linux ([download Yubico Authenticator](https://www.yubico.com/products/yubico-authenticator/#h-download-yubico-authenticator)).
-- **YubiKey Manager CLI (`ykman`):** version 5.9.x, 5.9.0 or later, for scripting ([ykman releases](https://developers.yubico.com/yubikey-manager/Releases/)). Version 5.9.0 added the `--generate` option used in 4.2. The current 5.x release is 5.9.2; on Windows, install `yubikey-manager-5.9.2-win64.msi`. Don't install the 6.0.0 beta listed at the top of that page: its commands differ (see 1.6).
+- **YubiKey Manager CLI (`ykman`):** version 5.9.x, 5.9.0 or later, for scripting ([ykman releases](https://developers.yubico.com/yubikey-manager/Releases/)). Version 5.9.0 added the `--generate` option used in 4.3.1. The current 5.x release is 5.9.2; on Windows, install `yubikey-manager-5.9.2-win64.msi`. Don't install the 6.0.0 beta listed at the top of that page: its commands differ (see 1.6).
 - **Python 3 or PowerShell:** for converting secrets between hex and Base32, and for running the scripts.
 - **Menu labels:** Duo's current admin docs say **Devices → Hardware Tokens**. The YubiKey page still says **2FA Devices → Hardware Tokens**, the older label for the same page.
 
@@ -78,19 +78,19 @@ Each script starts with an `--- Edit these ---` block for the values you might n
 | Path | Purpose | Section |
 | --- | --- | --- |
 | `README.md` | This guide | — |
-| `scripts/powershell/Add-DuoOtpToken.ps1` | Program YubiKeys, import tokens into Duo and attach them to users (single key or bulk) | 4.10 |
+| `scripts/powershell/Add-DuoOtpToken.ps1` | Program YubiKeys, import tokens into Duo and attach them to users (single key or bulk) | 4.6 |
 | `scripts/powershell/Remove-DuoOtpToken.ps1` | List, detach or delete a user's OTP/HOTP tokens through the Admin API | 6.3 |
 | `scripts/powershell/yubiotp2duo.ps1` | Convert a ykman `--config-output` file into Duo YubiKey AES import lines | 3.3 |
-| `scripts/powershell/New-HotpSecret.ps1` | Generate an HOTP secret in hex and Base32 | 4.2 |
-| `scripts/powershell/ConvertFrom-Base32Secret.ps1` | Convert a Base32 secret to hex for Duo | 4.2 |
-| `scripts/powershell/Add-HotpOathAccount.ps1` | Generate an HOTP secret, add it to the YubiKey's OATH application and print the Duo import line | 4.2 |
-| `scripts/python/enroll_duo_otp_token.py` | Python version of `Add-DuoOtpToken.ps1` | 4.10 |
+| `scripts/powershell/New-HotpSecret.ps1` | Generate an HOTP secret in hex and Base32 | 4.2.1, 4.3.1 |
+| `scripts/powershell/ConvertFrom-Base32Secret.ps1` | Convert a Base32 secret to hex for Duo | 4.3.1 |
+| `scripts/powershell/Add-HotpOathAccount.ps1` | Generate an HOTP secret, add it to the YubiKey's OATH application and print the Duo import line | 4.3.1 |
+| `scripts/python/enroll_duo_otp_token.py` | Python version of `Add-DuoOtpToken.ps1` | 4.6 |
 | `scripts/python/remove_duo_otp_token.py` | Python version of `Remove-DuoOtpToken.ps1` | 6.3 |
 | `scripts/python/yubiotp2duo.py` | Python version of `yubiotp2duo.ps1` | 3.3 |
-| `scripts/python/new_hotp_secret.py` | Python version of `New-HotpSecret.ps1` | 4.2 |
-| `scripts/python/base32_to_hex.py` | Python version of `ConvertFrom-Base32Secret.ps1` | 4.2 |
-| `scripts/python/requirements.txt` | Python dependency (`duo_client`) for the Admin API scripts | 6.3, 4.10 |
-| `examples/users-example.csv` | Sample input for bulk enrollment | 4.10 |
+| `scripts/python/new_hotp_secret.py` | Python version of `New-HotpSecret.ps1` | 4.2.1, 4.3.1 |
+| `scripts/python/base32_to_hex.py` | Python version of `ConvertFrom-Base32Secret.ps1` | 4.3.1 |
+| `scripts/python/requirements.txt` | Python dependency (`duo_client`) for the Admin API scripts | 6.3, 4.6 |
+| `examples/users-example.csv` | Sample input for bulk enrollment | 4.6 |
 
 **Files the scripts create.** When you run the scripts, they write their output (`yubiotp.csv`, `duo-import.csv`, `duo-enrollment-results.csv` and so on) to the folder you run them from. Run them from a working folder outside the repository, such as `C:\YubiKey-Provisioning`, and delete those files when you finish. If you do run them inside the repository, `.gitignore` keeps the files out of git, but they still sit on disk until you delete them. Install the Python dependency with `pip install -r scripts/python/requirements.txt` (on Windows: `py -m pip install -r scripts\python\requirements.txt`).
 
@@ -109,7 +109,7 @@ The ykman commands and scripts in this guide work with a YubiKey on USB or on an
 
 - `ykman list` and `ykman list --serials` show only USB keys. For a key on a reader, `ykman --reader "<reader name>" info` shows its serial number.
 - `--reader` can't be combined with `--device`.
-- The enrollment scripts (4.10) and the HOTP one-step script (4.2) have a reader variable (`$Reader` or `READER`). Leave it empty for USB. The converters and the Admin API scripts don't talk to the YubiKey, so they work the same either way.
+- The enrollment scripts (4.6) and the HOTP one-step script (4.3.1) have a reader variable (`$Reader` or `READER`). Leave it empty for USB. The converters and the Admin API scripts don't talk to the YubiKey, so they work the same either way.
 - On Windows, `ykman fido` commands need an Administrator PowerShell window over NFC too.
 - A YubiKey 5 FIPS in FIPS-approved mode can't manage OATH over NFC without SCP11; ykman reports "Unable to manage OATH over NFC without SCP". Program it over USB.
 - Signing in works differently from programming. Codes from an OTP slot are typed only over USB; desktop NFC readers don't type them. Over NFC, a phone reads the code from the slot set up for NDEF (`ykman otp ndef <slot>`). Yubico Authenticator on a phone reads OATH codes (4.3) over NFC.
@@ -216,19 +216,19 @@ Each admin adds their own key. In the Admin Panel, click your name in the upper-
 
 Program a new Yubico OTP credential into a slot, import its Private ID and AES key into Duo as a **YubiKey AES** token named after the YubiKey's serial number, then attach the token to the user. Duo has to hold the AES secret to validate the OTP. The factory YubiCloud credential can't be read back, so you always generate new values ([Duo: Use YubiKeys with Duo](https://duo.com/docs/yubikey)).
 
-To program, import and attach keys in one step, either one key or many in bulk, use the scripts in 4.10.
+To program, import and attach keys in one step, either one key or many in bulk, use the scripts in 4.6.
 
 ### 3.1. Choose the slot
 
 - **Slot 1** fires on a short touch (0.3–1.5 s). Yubico programs it at the factory for the YubiCloud OTP service.
 - **Slot 2** fires on a long touch (2–5 s). It ships blank.
 - If you overwrite the factory credential in slot 1, it can't be recovered. Any service that used it stops working until you upload a new credential to YubiCloud.
-- **Recommendation:** use slot 2 if the user still relies on the factory slot 1 credential anywhere. Otherwise slot 1 is fine, and the short touch is easier for users.
+- **Recommendation:** program the Duo credential in slot 2, then swap the slots (3.4). The Duo credential ends up on the short touch, which is easier for users, and the factory credential moves to the long touch instead of being overwritten.
 - Check what's already programmed: `ykman otp info`.
 
 ### 3.2. Program the slot with Yubico Authenticator (Duo's documented method)
 
-1. Insert the YubiKey and open Yubico Authenticator for Desktop. Confirm it shows the model, firmware version and serial number. Note the serial number: the Duo token is named after it (3.4).
+1. Insert the YubiKey and open Yubico Authenticator for Desktop. Confirm it shows the model, firmware version and serial number. Note the serial number: the Duo token is named after it (3.5).
 2. Open the left-side menu and click **Slots** (the finger-tapping icon at the bottom left).
 3. Click the slot you chose, then click **Yubico OTP** under **Setup**.
 4. Click the **Use serial** (sparkles) icon next to **Public ID** to fill it in from the YubiKey's serial number.
@@ -414,48 +414,19 @@ Get-Content -LiteralPath $SourceFile | Where-Object { $_.Trim() } | ForEach-Obje
 
 1. Use a new ykman output file for each batch, for example `--config-output yubiotp-batch-2026-12-01.csv`. The first key creates it and each later key appends to it.
 2. When the batch is done, run the converter to produce `duo-import-batch-2026-12-01.csv`.
-3. Open it, copy all lines into Duo's **CSV token data** box (3.4), and import. The Admin Panel import is a paste box, not a file upload.
+3. Open it, copy all lines into Duo's **CSV token data** box (3.5), and import. The Admin Panel import is a paste box, not a file upload.
 4. Securely delete both files. A new file per batch means you never paste tokens that are already imported, and no file of AES keys keeps growing over time.
 
 - `--upload` no longer works. In ykman 5.9.2 it's hidden and fails with "Automated YubiCloud upload support has been ended." Duo doesn't need YubiCloud anyway.
 - **Optional hardening:** lock the slot configuration with an access code so nobody can reprogram it without the code: `ykman otp settings 2 --new-access-code <12 hex chars>`. Every later `ykman otp` command that changes this slot then needs `--access-code`.
 
-### 3.4. Import the token into Duo
-
-1. In the Duo Admin Panel, go to **Devices → Hardware Tokens** and click **Import Hardware Tokens**.
-2. Set the token type drop-down to **YubiKey AES**.
-3. In **CSV token data**, enter `<serial>,<Private ID>,<Secret key>`, one token per line. The serial is `YK`, the YubiKey's serial number and `-OTP`, for example `YK31234567-OTP,0c87995578ee,a4d093a9bd09e124e917b6720356a13b`. The converters in 3.3 produce these lines.
-4. Click **Import Hardware Tokens**. The token appears in the Hardware Tokens list under that serial.
-
-The import page labels the YubiKey fields `<serial number>,<private identity>,<secret key>`. Duo's YubiKey documentation puts the Public ID in the serial field, but Duo doesn't use the serial to match a passcode to the token, so any unique label works. This guide uses the YubiKey's serial number because it identifies the physical key: `ykman info` and Yubico Authenticator both show it. If a key's serial number can't be read, use its Public ID instead; every code the key types starts with it.
-
-Format checks from the Admin API spec: the private ID is 12 hex characters and the AES key is 32 hex characters ([Admin API](https://duo.com/docs/adminapi)). A serial number can be up to 128 characters. The API equivalent is `POST /admin/v1/tokens` with `type=yk`, `serial`, `private_id` and `aes_key`.
-
-### 3.5. Attach the token to the user
-
-1. Go to **Users → Users**, open the user, scroll to the **Hardware Tokens** table and click **Add Hardware Token**.
-2. Pick the token by serial number (you can type to search), then click **Attach**.
-
-You can also do this from the token's side: **Devices → Hardware Tokens** → click the serial → **Users** table → **Attach User**. Duo lets one token belong to several users, and one user can have up to 100 tokens. Keep it one token to one user so the logs show who actually signed in. API: `POST /admin/v1/users/[user_id]/tokens` with `token_id` ([Manage Authentication Devices](https://duo.com/docs/administration-devices)).
-
-**For Duo admin logins** (Owner role only; Essentials and up): go to **Users → Administrators → Administrators**, open the admin, choose the token in the **Secondary authentication** drop-down, then click **Save Changes**.
-
-### 3.6. Test it
-
-1. Make sure **Hardware tokens** is allowed in the effective Authentication methods policy. It's on by default.
-2. Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the YubiKey passcode option.
-3. Touch the key with the right touch length for the slot. The key types the OTP and presses Enter.
-4. In the Authentication Log, the event's factor shows as `yubikey_passcode`.
-
-YubiKey AES tokens never need resynchronizing. Duo's API docs say tokens in native AES mode don't need it.
-
-### 3.7. Swap the OTP slots (if required)
+### 3.4. Swap the OTP slots
 
 Swapping exchanges the two slot configurations. A credential that fired on a long touch now fires on a short one, and the other way round. Duo doesn't need any change: the secrets stay the same, so the YubiKey AES or HOTP token keeps working. Only the touch length the user needs is different.
 
-You might swap when:
+Swap the slots when:
 
-- You put the Duo credential in slot 2 to keep the factory YubiCloud credential, and you no longer need that credential.
+- You programmed the Duo credential in slot 2, as recommended in 3.1. After the swap it fires on the short touch, and the factory credential stays on the key on the long touch.
 - Users find the 2–5 second long touch awkward or keep triggering the wrong slot.
 
 Swapping moves whatever is in both slots, including credentials for other services. Run `ykman otp info` first so you know what's there. It doesn't touch Yubico Authenticator (OATH) accounts or FIDO2 credentials.
@@ -505,31 +476,223 @@ ykman otp swap
 ykman otp settings "$NEW_SLOT" --new-access-code "$ACCESS_CODE"
 ```
 
-**Afterward:** tell the user which touch length to use now, and test a sign-in (3.6 or 4.7).
+**Afterward:** if the key is already in use, tell the user which touch length to use now and test a sign-in (3.7 or 4.2.5). For a new key, continue with 3.5 (or 4.2.3 for touch-to-type HOTP).
 
-## 4. OATH-HOTP with Yubico Authenticator (HOTP token)
+### 3.5. Import the token into Duo
 
-You generate one HOTP secret, write it to the YubiKey, and import the same secret into Duo as an **HOTP 6-digit** token. Duo's documented route for third-party OTP generators is an admin-imported hardware token; Duo's TOTP enrollment by QR code is for Duo Mobile. Use HOTP rather than TOTP. Duo doesn't fully support TOTP drift, and it can't resync imported TOTP tokens ([Manage Authentication Devices](https://duo.com/docs/administration-devices)).
+1. In the Duo Admin Panel, go to **Devices → Hardware Tokens** and click **Import Hardware Tokens**.
+2. Set the token type drop-down to **YubiKey AES**.
+3. In **CSV token data**, enter `<serial>,<Private ID>,<Secret key>`, one token per line. The serial is `YK`, the YubiKey's serial number and `-OTP`, for example `YK31234567-OTP,0c87995578ee,a4d093a9bd09e124e917b6720356a13b`. The converters in 3.3 produce these lines.
+4. Click **Import Hardware Tokens**. The token appears in the Hardware Tokens list under that serial.
 
-The one thing that trips people up: **Duo wants the secret in hex, and the YubiKey tools want it in Base32.** In ykman 5.9.2, both `ykman oath accounts add` and `ykman otp hotp` take the key in Base32.
+The import page labels the YubiKey fields `<serial number>,<private identity>,<secret key>`. Duo's YubiKey documentation puts the Public ID in the serial field, but Duo doesn't use the serial to match a passcode to the token, so any unique label works. This guide uses the YubiKey's serial number because it identifies the physical key: `ykman info` and Yubico Authenticator both show it. If a key's serial number can't be read, use its Public ID instead; every code the key types starts with it.
 
-To program, import and attach keys in one step, either one key or many in bulk, use the scripts in 4.10.
+Format checks from the Admin API spec: the private ID is 12 hex characters and the AES key is 32 hex characters ([Admin API](https://duo.com/docs/adminapi)). A serial number can be up to 128 characters. The API equivalent is `POST /admin/v1/tokens` with `type=yk`, `serial`, `private_id` and `aes_key`.
 
-### 4.1. Choose where the credential lives on the key
+### 3.6. Attach the token to the user
 
-|  | OATH application (read in Yubico Authenticator) | OTP slot (touch-to-type) |
+1. Go to **Users → Users**, open the user, scroll to the **Hardware Tokens** table and click **Add Hardware Token**.
+2. Pick the token by serial number (you can type to search), then click **Attach**.
+
+You can also do this from the token's side: **Devices → Hardware Tokens** → click the serial → **Users** table → **Attach User**. Duo lets one token belong to several users, and one user can have up to 100 tokens. Keep it one token to one user so the logs show who actually signed in. API: `POST /admin/v1/users/[user_id]/tokens` with `token_id` ([Manage Authentication Devices](https://duo.com/docs/administration-devices)).
+
+**For Duo admin logins** (Owner role only; Essentials and up): go to **Users → Administrators → Administrators**, open the admin, choose the token in the **Secondary authentication** drop-down, then click **Save Changes**.
+
+### 3.7. Test it
+
+1. Make sure **Hardware tokens** is allowed in the effective Authentication methods policy. It's on by default.
+2. Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the YubiKey passcode option.
+3. Touch the key with the right touch length for the slot. The key types the OTP and presses Enter.
+4. In the Authentication Log, the event's factor shows as `yubikey_passcode`.
+
+YubiKey AES tokens never need resynchronizing. Duo's API docs say tokens in native AES mode don't need it.
+
+## 4. OATH-HOTP (HOTP token)
+
+OATH-HOTP gives the user a 6- or 8-digit code. You generate a secret, write it to the YubiKey, and import the same secret into Duo as an **HOTP 6-digit** or **HOTP 8-digit** hardware token. Duo's documented route for third-party OTP generators is an admin-imported hardware token; Duo's TOTP enrollment by QR code is for Duo Mobile. Use HOTP rather than TOTP. Duo doesn't fully support TOTP drift, and it can't resync imported TOTP tokens ([Manage Authentication Devices](https://duo.com/docs/administration-devices)).
+
+The secret can live in one of two places on the key, which gives two ways to use it. Each has its own section below, from generating the secret to testing a sign-in:
+
+- **OATH-HOTP touch-to-type (4.2):** the secret goes in an OTP slot, and the key types the code when the user touches it.
+- **OATH-HOTP in Yubico Authenticator (4.3):** the secret is an account in the YubiKey's OATH application, and the user gets the code from Yubico Authenticator.
+
+The one thing that trips people up: **Duo wants the secret in hex, and the YubiKey tools want it in Base32.** In ykman 5.9.2, both `ykman otp hotp` and `ykman oath accounts add` take the key in Base32.
+
+To program, import and attach keys in one step, either one key or many in bulk, use the scripts in 4.6.
+
+### 4.1. Choose the method
+
+|  | OATH-HOTP touch-to-type | OATH-HOTP in Yubico Authenticator |
 | --- | --- | --- |
-| How the user gets a code | Opens Yubico Authenticator (desktop over USB or mobile over NFC), generates the code, types it in | Touches the key; it types the code and presses Enter |
-| Credentials per key | Up to 64 on firmware 5.7 and later; 32 on earlier firmware (TOTP and HOTP share this limit) | One per slot (two slots) |
-| Touch requirement | Optional (`--touch`) | Always |
-| Counter drift risk | Every generated code moves the counter forward | Every accidental touch moves the counter forward |
-| Command | `ykman oath accounts add --oath-type HOTP` | `ykman otp hotp` |
+| Where the secret lives | OTP slot 1 or 2 | OATH application |
+| How the user gets a code | Touches the key; it types the code and presses Enter | Opens Yubico Authenticator (desktop over USB or mobile over NFC), clicks **Calculate** on the account, types the code |
+| Credentials per key | One per slot (two slots, shared with Yubico OTP) | Up to 64 on firmware 5.7 and later; 32 on earlier firmware (TOTP and HOTP share this limit) |
+| Touch requirement | Always | Optional |
+| Counter drift risk | Every accidental touch moves the counter forward | Every generated code moves the counter forward |
+| Program it with | Yubico Authenticator (**Slots**) or `ykman otp hotp` | Yubico Authenticator (**Add account**) or `ykman oath accounts add --oath-type HOTP` |
 
-### 4.2. Generate the secret
+### 4.2. OATH-HOTP touch-to-type
 
-Neither Duo nor Yubico Authenticator generates this secret. Duo expects you to supply the seed for an imported token. Yubico Authenticator's add-account form expects a secret provided by the service ([Yubico Authenticator: OATH](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/oath.html)), and its slot OATH-HOTP form also asks you to enter one ([Yubico Authenticator: Slots](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/yubico-otp.html)). Use Option 1 (ykman generates it) or Option 2 (generate it yourself).
+The secret goes in OTP slot 1 or 2. When the user touches the key, it types the code and presses Enter. Use slot 2 if slot 1 still holds a Yubico OTP credential (3.1).
 
-**Option 1 — ykman generates the secret while it adds the account (OATH application; ykman 5.9.0 or later).** This one command creates a random 20-byte secret, writes the HOTP account to the YubiKey and prints the secret in Base32. It replaces the CLI step in 4.3.
+#### 4.2.1. Generate the secret
+
+Neither Duo nor Yubico Authenticator generates this secret. Duo expects you to supply the seed for an imported token, and Yubico Authenticator's slot OATH-HOTP form asks you to enter one ([Yubico Authenticator: Slots](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/yubico-otp.html)). `ykman otp hotp` can't generate one either. Generate a 20-byte (160-bit) secret with one of these commands. Each prints the same secret in both encodings: hex for Duo and Base32 for the YubiKey.
+
+**bash (Linux or macOS):**
+
+```bash
+python3 -c "import secrets,base64;k=secrets.token_bytes(20);print('HEX (Duo):       ',k.hex());print('BASE32 (YubiKey):',base64.b32encode(k).decode())"
+```
+
+**PowerShell (Windows)**, Windows PowerShell 5.1 or PowerShell 7:
+
+```powershell
+$bytes = New-Object byte[] 20
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($bytes); $rng.Dispose()
+$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+$bits = -join ($bytes | ForEach-Object { [Convert]::ToString($_, 2).PadLeft(8, '0') })
+$b32 = -join (0..([math]::Ceiling($bits.Length / 5) - 1) | ForEach-Object {
+    $alphabet[[Convert]::ToInt32($bits.Substring($_ * 5, [math]::Min(5, $bits.Length - $_ * 5)).PadRight(5, '0'), 2)]
+})
+$hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+"HEX (Duo):        $hex"
+"BASE32 (YubiKey): $b32"
+```
+
+`scripts/powershell/New-HotpSecret.ps1` and `scripts/python/new_hotp_secret.py` do the same. Keep both values for the next two steps.
+
+#### 4.2.2. Write the secret to an OTP slot
+
+Use either Yubico Authenticator or ykman, not both.
+
+**In Yubico Authenticator:**
+
+1. Open **Slots**, click the slot, and select **OATH-HOTP** under **Setup**.
+2. Enter the **Base32** secret. It accepts the letters a–z and the digits 2–7, even length, up to 40 characters; a 20-byte secret is 32 characters.
+3. The Enter keystroke is on by default. Click **Append** to turn it off if you don't want it.
+4. Choose 6 or 8 digits.
+5. Click **Save**, or **Overwrite** if the slot already holds a credential ([Yubico Authenticator: Slots](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/yubico-otp.html)).
+
+**Or with ykman:**
+
+**PowerShell (Windows):**
+
+```powershell
+# --- Edit these ---
+$Slot         = 2                            # 1 = short touch, 2 = long touch
+$Digits       = 6                            # 6 or 8; must match the Duo token type
+$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # from 4.2.1
+# ------------------
+ykman otp hotp $Slot $Base32Secret --digits $Digits
+Remove-Variable Base32Secret
+```
+
+**bash (Linux or macOS):**
+
+```bash
+# --- Edit these ---
+SLOT=2                                     # 1 = short touch, 2 = long touch
+DIGITS=6                                   # 6 or 8; must match the Duo token type
+BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # from 4.2.1
+# ------------------
+ykman otp hotp "$SLOT" "$BASE32_SECRET" --digits "$DIGITS"
+unset BASE32_SECRET
+```
+
+The counter starts at 0. Add `--no-enter` if the login form shouldn't submit by itself. To move this credential to the other slot later, follow 3.4 (Swap the OTP slots). The Duo token doesn't change.
+
+#### 4.2.3. Import the token into Duo
+
+1. Go to **Devices → Hardware Tokens** and click **Import Hardware Tokens**.
+2. In **Token type**, choose **HOTP 6-digit**, or **HOTP 8-digit** if the key uses 8 digits.
+3. In **CSV token data**, enter one token per line as `<serial number>,<HOTP secret key>[,<HOTP counter>]`, which is the format shown on the import page. Use `YK<serial>-HOTP` as the serial and the **hex** secret, for example `YK31234567-HOTP,3132333435363738393031323334353637383930`. The counter is optional and is assumed to be 0.
+4. Click **Import Hardware Tokens**. The token appears in the Hardware Tokens list under that serial.
+
+The serial uses the YubiKey's serial number: `YK<serial>-HOTP`, for example `YK31234567-HOTP` for YubiKey 31234567. `ykman info` and Yubico Authenticator show the serial number. The `-HOTP` suffix keeps it apart from a Yubico OTP token on the same key. If a key's serial number can't be read, choose another label that identifies the key. Serials can be up to 128 characters and should be unique across Duo customer accounts. The secret must be hex with no spaces. The fields match the Admin API's (`serial`, `secret`, `counter`): `POST /admin/v1/tokens` with `type=h6` (or `h8`).
+
+#### 4.2.4. Attach the token to the user
+
+1. Go to **Users → Users**, open the user, scroll to the **Hardware Tokens** table and click **Add Hardware Token**.
+2. Pick the token by serial number (you can type to search), then click **Attach**.
+
+#### 4.2.5. Test it
+
+Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the hardware token passcode option. Click in the passcode field and touch the key: a short touch for slot 1, a long touch for slot 2. The key types the code and, with Enter on, submits it; otherwise click **Verify**. The Authentication Log shows the factor as `hardware_token`.
+
+### 4.3. OATH-HOTP in Yubico Authenticator
+
+The secret is stored as an account in the YubiKey's OATH application. To sign in, the user opens Yubico Authenticator, clicks **Calculate** on the account and types the code. HOTP codes don't refresh on their own; each **Calculate** gives the next code.
+
+Yubico Authenticator stores both TOTP and HOTP accounts. Authenticator codes for websites are usually TOTP, and **Time based** (TOTP) is the app's default when you add an account, so the Duo account must be set to **Counter based** (HOTP).
+
+#### 4.3.1. Generate the secret and add the account
+
+Neither Duo nor Yubico Authenticator generates this secret. Duo expects you to supply the seed for an imported token, and Yubico Authenticator's add-account form expects a secret provided by the service ([Yubico Authenticator: OATH](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/oath.html)). Use one of the three options below. Each one leaves the account on the key and gives you the secret in hex for Duo.
+
+**Option A — your own secret, added in Yubico Authenticator or with ykman (any ykman 5.x).** Generate a 20-byte secret with one of these commands, the same ones as in 4.2.1. Each prints the secret in both encodings: hex for Duo and Base32 for the YubiKey.
+
+**bash (Linux or macOS):**
+
+```bash
+python3 -c "import secrets,base64;k=secrets.token_bytes(20);print('HEX (Duo):       ',k.hex());print('BASE32 (YubiKey):',base64.b32encode(k).decode())"
+```
+
+**PowerShell (Windows)**, Windows PowerShell 5.1 or PowerShell 7:
+
+```powershell
+$bytes = New-Object byte[] 20
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($bytes); $rng.Dispose()
+$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+$bits = -join ($bytes | ForEach-Object { [Convert]::ToString($_, 2).PadLeft(8, '0') })
+$b32 = -join (0..([math]::Ceiling($bits.Length / 5) - 1) | ForEach-Object {
+    $alphabet[[Convert]::ToInt32($bits.Substring($_ * 5, [math]::Min(5, $bits.Length - $_ * 5)).PadRight(5, '0'), 2)]
+})
+$hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+"HEX (Duo):        $hex"
+"BASE32 (YubiKey): $b32"
+```
+
+Keep the hex value for Duo (4.3.2). Then add the account with either the app or ykman, not both.
+
+In Yubico Authenticator:
+
+1. Click **Add account**.
+2. Enter issuer `Duo`, the username as the account name, and the **Base32** secret.
+3. In the options under the secret, change the type from **Time based** (TOTP, the default) to **Counter based** (HOTP). Keep **SHA-1** and **6 digits** (choose 8 only for an HOTP 8-digit Duo token). **Require touch** is optional.
+4. Click **Save**.
+
+Or with ykman:
+
+**PowerShell (Windows):**
+
+```powershell
+# --- Edit these ---
+$UserName     = 'jsmith'                     # account name on the YubiKey (use the user's Duo username)
+$Issuer       = 'Duo'                        # label shown in Yubico Authenticator
+$Digits       = 6                            # 6 or 8; must match the Duo token type
+$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # from the commands above
+# ------------------
+ykman oath accounts add --oath-type HOTP --digits $Digits --algorithm SHA1 --counter 0 --issuer $Issuer --touch $UserName $Base32Secret
+ykman oath accounts list --oath-type
+Remove-Variable Base32Secret
+```
+
+**bash (Linux or macOS):**
+
+```bash
+# --- Edit these ---
+USER_NAME=jsmith                           # account name on the YubiKey (use the user's Duo username)
+ISSUER=Duo                                 # label shown in Yubico Authenticator
+DIGITS=6                                   # 6 or 8; must match the Duo token type
+BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # from the commands above
+# ------------------
+ykman oath accounts add --oath-type HOTP --digits "$DIGITS" --algorithm SHA1 --counter 0 --issuer "$ISSUER" --touch "$USER_NAME" "$BASE32_SECRET"
+ykman oath accounts list --oath-type
+unset BASE32_SECRET
+```
+
+**Option B — ykman generates the secret while it adds the account (ykman 5.9.0 or later).** This one command creates a random 20-byte secret, writes the HOTP account to the YubiKey and prints the secret in Base32.
 
 **PowerShell (Windows):**
 
@@ -560,41 +723,47 @@ OATH account added.
 Generated credential secret (base32): JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
 ```
 
-- Copy the Base32 secret, convert it to hex with the commands further down, and import the hex into Duo (4.5).
 - `--generate` requires ykman 5.9.0 or later; 5.8.0 and earlier don't have it. Check yours with `ykman --version`.
 - You can't use `--generate` together with a SECRET argument. If an account with the same name already exists, ykman asks before overwriting it.
-- `ykman otp hotp` has no `--generate` option. For the OTP-slot method (4.4), use Option 2.
 - Because the key generates the secret, it never appears on a command line. The hex conversion below does put it on one, so clear your shell history afterward or close that session.
 
-**If ykman says `Error: No such option: --generate`**, it's older than 5.9.0. You have two options:
-
-- Install a current Windows build: the `yubikey-manager-<version>-win64.msi` file from [Yubico's release page](https://developers.yubico.com/yubikey-manager/Releases/). Files with `-qt` in the name are the retired GUI, so don't use those. Then check with `ykman --version`.
-- Use the PowerShell one-step method under Option 2, which works with any ykman 5.x.
-
-**Option 2 — generate the secret separately** (needed for 4.4 and for the Yubico Authenticator GUI). Use a 20-byte (160-bit) secret. This one-liner prints the same secret in both encodings:
+Convert the Base32 secret to hex for Duo:
 
 **bash (Linux or macOS):**
 
 ```bash
-python3 -c "import secrets,base64;k=secrets.token_bytes(20);print('HEX (Duo):       ',k.hex());print('BASE32 (YubiKey):',base64.b32encode(k).decode())"
+# --- Edit these ---
+BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # the Base32 secret Option B printed
+# ------------------
+python3 -c "import base64,sys;s=sys.argv[1].upper().replace(' ','');print(base64.b32decode(s+'='*(-len(s)%8)).hex())" "$BASE32_SECRET"
+unset BASE32_SECRET
 ```
 
-**PowerShell (Windows)**, Windows PowerShell 5.1 or PowerShell 7:
+**PowerShell (Windows):**
 
 ```powershell
-$bytes = New-Object byte[] 20
-$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $rng.GetBytes($bytes); $rng.Dispose()
+# --- Edit these ---
+$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # the Base32 secret Option B printed
+# ------------------
+$b32 = $Base32Secret.ToUpper().Replace(' ', '').TrimEnd('=')
 $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-$bits = -join ($bytes | ForEach-Object { [Convert]::ToString($_, 2).PadLeft(8, '0') })
-$b32 = -join (0..([math]::Ceiling($bits.Length / 5) - 1) | ForEach-Object {
-    $alphabet[[Convert]::ToInt32($bits.Substring($_ * 5, [math]::Min(5, $bits.Length - $_ * 5)).PadRight(5, '0'), 2)]
+$bits = -join ($b32.ToCharArray() | ForEach-Object {
+    $i = $alphabet.IndexOf($_)
+    if ($i -lt 0) { throw "Not a Base32 character: $_" }
+    [Convert]::ToString($i, 2).PadLeft(5, '0')
 })
-$hex = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-"HEX (Duo):        $hex"
-"BASE32 (YubiKey): $b32"
+-join (0..([math]::Floor($bits.Length / 8) - 1) | ForEach-Object {
+    [Convert]::ToByte($bits.Substring($_ * 8, 8), 2).ToString('x2')
+})
+Remove-Variable Base32Secret, b32, bits
 ```
 
-**PowerShell: generate the secret and add it to the key in one step** (any ykman 5.x). Run it in a PowerShell window (Windows) with the YubiKey connected. It names the Duo token after the YubiKey's serial number, for example `YK31234567-HOTP`. Edit the variables first:
+**If ykman says `Error: No such option: --generate`**, it's older than 5.9.0. You have two options:
+
+- Install a current Windows build: the `yubikey-manager-<version>-win64.msi` file from [Yubico's release page](https://developers.yubico.com/yubikey-manager/Releases/). Files with `-qt` in the name are the retired GUI, so don't use those. Then check with `ykman --version`.
+- Use Option A or Option C, which work with any ykman 5.x.
+
+**Option C — PowerShell, one step (any ykman 5.x).** Run it in a PowerShell window (Windows) with the YubiKey connected. It generates the secret, adds the HOTP account to the key and prints the Duo import line, with the token named after the YubiKey's serial number, for example `YK31234567-HOTP`. `scripts/powershell/Add-HotpOathAccount.ps1` does the same. Edit the variables first:
 
 ```powershell
 # --- Edit these ---
@@ -632,161 +801,54 @@ if ($LASTEXITCODE -ne 0) { throw 'ykman oath accounts add failed, so there is no
 Remove-Variable bytes, bits, b32, hex
 ```
 
-The secret goes to ykman in a variable, so nobody types or pastes it. PowerShell's history records the variable name, not the value. Copy the printed Duo import line into Duo's **CSV token data** box (4.5) before you close the window. The last line clears the secret from the session. This block replaces the 4.3 CLI step.
+The secret goes to ykman in a variable, so nobody types or pastes it. PowerShell's history records the variable name, not the value. Copy the printed Duo import line into Duo's **CSV token data** box (4.3.2) before you close the window. The last line clears the secret from the session.
 
-**Convert a Base32 secret to hex for Duo** (for example, the secret Option 1 printed):
+**Check the account type.** Whichever option you used, `ykman oath accounts list --oath-type` should show the account as HOTP. If it shows TOTP, the account was added as **Time based**: delete it and add it again as **Counter based**.
 
-**bash (Linux or macOS):**
+**Optional:** set a password on the OATH application with `ykman oath access change`. Yubico Authenticator then asks for it before it shows codes. The enrollment scripts (4.6) can't program a key whose OATH application has a password.
 
-```bash
-# --- Edit these ---
-BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # for example, the secret Option 1 printed
-# ------------------
-python3 -c "import base64,sys;s=sys.argv[1].upper().replace(' ','');print(base64.b32decode(s+'='*(-len(s)%8)).hex())" "$BASE32_SECRET"
-unset BASE32_SECRET
-```
-
-**PowerShell (Windows):**
-
-```powershell
-# --- Edit these ---
-$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # for example, the secret Option 1 printed
-# ------------------
-$b32 = $Base32Secret.ToUpper().Replace(' ', '').TrimEnd('=')
-$alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-$bits = -join ($b32.ToCharArray() | ForEach-Object {
-    $i = $alphabet.IndexOf($_)
-    if ($i -lt 0) { throw "Not a Base32 character: $_" }
-    [Convert]::ToString($i, 2).PadLeft(5, '0')
-})
--join (0..([math]::Floor($bits.Length / 8) - 1) | ForEach-Object {
-    [Convert]::ToByte($bits.Substring($_ * 8, 8), 2).ToString('x2')
-})
-Remove-Variable Base32Secret, b32, bits
-```
-
-Both encodings hold the same 20 bytes. Duo needs the hex form, and the YubiKey tools need the Base32 form.
-
-### 4.3. Write it to the OATH application (Yubico Authenticator)
-
-Use **either** the GUI **or** the CLI, not both. They write the same account to the key. `ykman oath accounts list --oath-type` is a check you can run after either one.
-
-If you used Option 1 in 4.2, the account is already on the key, so skip 4.3.
-
-- **In the GUI:** open Yubico Authenticator, add an account, enter issuer `Duo`, the username as the account name, and the **Base32** secret. In the advanced options, choose **HOTP**, **SHA-1** and **6 digits**. Requiring touch is optional.
-- **From the CLI:**
-
-**PowerShell (Windows):**
-
-```powershell
-# --- Edit these ---
-$UserName     = 'jsmith'                     # account name on the YubiKey (use the user's Duo username)
-$Issuer       = 'Duo'                        # label shown in Yubico Authenticator
-$Digits       = 6                            # 6 or 8; must match the Duo token type
-$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # from 4.2 Option 2
-# ------------------
-ykman oath accounts add --oath-type HOTP --digits $Digits --algorithm SHA1 --counter 0 --issuer $Issuer --touch $UserName $Base32Secret
-ykman oath accounts list --oath-type
-Remove-Variable Base32Secret
-```
-
-**bash (Linux or macOS):**
-
-```bash
-# --- Edit these ---
-USER_NAME=jsmith                           # account name on the YubiKey (use the user's Duo username)
-ISSUER=Duo                                 # label shown in Yubico Authenticator
-DIGITS=6                                   # 6 or 8; must match the Duo token type
-BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # from 4.2 Option 2
-# ------------------
-ykman oath accounts add --oath-type HOTP --digits "$DIGITS" --algorithm SHA1 --counter 0 --issuer "$ISSUER" --touch "$USER_NAME" "$BASE32_SECRET"
-ykman oath accounts list --oath-type
-unset BASE32_SECRET
-```
-
-- **Optional:** set a password on the OATH application with `ykman oath access change`. Yubico Authenticator then asks for it before it shows codes.
-
-### 4.4. Or write it to an OTP slot (touch-to-type)
-
-Use either Yubico Authenticator or ykman, not both.
-
-**In Yubico Authenticator:**
-
-1. Open **Slots**, click the slot, and select **OATH-HOTP** under **Setup**.
-2. Enter the **Base32** secret. It accepts the letters a–z and the digits 2–7, even length, up to 40 characters; a 20-byte secret is 32 characters.
-3. The Enter keystroke is on by default. Click **Append** to turn it off if you don't want it.
-4. Choose 6 or 8 digits.
-5. Click **Save**, or **Overwrite** if the slot already holds a credential ([Yubico Authenticator: Slots](https://docs.yubico.com/software/yubikey/tools/authenticator/auth-guide/yubico-otp.html)).
-
-**Or with ykman:**
-
-**PowerShell (Windows):**
-
-```powershell
-# --- Edit these ---
-$Slot         = 2                            # 1 = short touch, 2 = long touch
-$Digits       = 6                            # 6 or 8; must match the Duo token type
-$Base32Secret = 'PASTE_BASE32_SECRET_HERE'   # from 4.2 Option 2
-# ------------------
-ykman otp hotp $Slot $Base32Secret --digits $Digits
-Remove-Variable Base32Secret
-```
-
-**bash (Linux or macOS):**
-
-```bash
-# --- Edit these ---
-SLOT=2                                     # 1 = short touch, 2 = long touch
-DIGITS=6                                   # 6 or 8; must match the Duo token type
-BASE32_SECRET='PASTE_BASE32_SECRET_HERE'   # from 4.2 Option 2
-# ------------------
-ykman otp hotp "$SLOT" "$BASE32_SECRET" --digits "$DIGITS"
-unset BASE32_SECRET
-```
-
-The counter starts at 0. Use slot 2 if slot 1 still holds a Yubico OTP credential. Add `--no-enter` if the login form shouldn't submit by itself.
-
-To move this credential to the other slot later, follow 3.7 (Swap the OTP slots). The Duo token doesn't change.
-
-### 4.5. Import into Duo
+#### 4.3.2. Import the token into Duo
 
 1. Go to **Devices → Hardware Tokens** and click **Import Hardware Tokens**.
-2. In **Token type**, choose **HOTP 6-digit**, or **HOTP 8-digit** if you set `--digits 8` on the key. The list also offers **TOTP 6-digit**, **TOTP 8-digit** and **YubiKey AES**.
-3. In **CSV token data**, enter one token per line as `<serial number>,<HOTP secret key>[,<HOTP counter>]`, which is the format shown on the import page. The counter is optional and is assumed to be 0. These are the same fields the Admin API uses (`serial`, `secret`, `counter`).
-4. Click **Import Hardware Tokens**.
+2. In **Token type**, choose **HOTP 6-digit**, or **HOTP 8-digit** if the key uses 8 digits.
+3. In **CSV token data**, enter one token per line as `<serial number>,<HOTP secret key>[,<HOTP counter>]`, which is the format shown on the import page. Use `YK<serial>-HOTP` as the serial and the **hex** secret, for example `YK31234567-HOTP,3132333435363738393031323334353637383930`. The counter is optional and is assumed to be 0.
+4. Click **Import Hardware Tokens**. The token appears in the Hardware Tokens list under that serial.
 
-Use the YubiKey's serial number in the token serial: `YK<serial>-HOTP`, for example `YK31234567-HOTP` for YubiKey 31234567. `ykman info` and Yubico Authenticator show the serial number. The `-HOTP` suffix keeps it apart from a Yubico OTP token on the same key. If a key's serial number can't be read, choose another label that identifies the key. Serials can be up to 128 characters and should be unique across Duo customer accounts. The secret must be hex with no spaces. API: `POST /admin/v1/tokens` with `type=h6` (or `h8`), `serial`, `secret` and `counter`.
+Serial and API details are the same as for touch-to-type (4.2.3).
 
-### 4.6. Attach it to the user
+#### 4.3.3. Attach the token to the user
 
-Same as 3.5: **Users → Users** → the user → **Hardware Tokens** → **Add Hardware Token** → **Attach**.
+1. Go to **Users → Users**, open the user, scroll to the **Hardware Tokens** table and click **Add Hardware Token**.
+2. Pick the token by serial number (you can type to search), then click **Attach**.
 
-### 4.7. Test it
+#### 4.3.4. Test it
 
-Sign in to a protected application. In the Universal Prompt, click **Other options**, choose the hardware token passcode option, enter the code from Yubico Authenticator (or touch the key) and click **Verify**. The Authentication Log shows the factor as `hardware_token`.
+Sign in to a protected application. In the Universal Prompt, click **Other options** and choose the hardware token passcode option. In Yubico Authenticator, click **Calculate** on the `Duo` account (touch the key if **Require touch** is on), type the code, and click **Verify**. The Authentication Log shows the factor as `hardware_token`.
 
-### 4.8. Resynchronize when codes stop working
+### 4.4. Resynchronize when codes stop working
+
+This applies to both methods.
 
 1. Go to **Devices → Hardware Tokens**, click the serial and click **Resync Token**.
-2. Generate three codes in a row on the YubiKey. Enter them as the 1st, 2nd and 3rd code.
+2. Generate three codes in a row: touch the key three times (touch-to-type), or click **Calculate** three times (Yubico Authenticator). Enter them as the 1st, 2nd and 3rd code.
 3. Click **Resync Hardware Token**.
 
 API: `POST /admin/v1/tokens/[token_id]/resync` with `code1`, `code2` and `code3`. Only HOTP and Duo D100 tokens can be resynced.
 
-### 4.9. TOTP variant (not recommended)
+### 4.5. TOTP variant (not recommended)
 
 The import drop-down also offers TOTP types, with the format `<serial>,<hex secret>[,<time step>]`. The time step is optional and is assumed to be 30 seconds. Duo doesn't recommend TOTP, and imported TOTP tokens can't be resynced. The Admin API's create call accepts only `h6`, `h8` and `yk`, so you can only import TOTP tokens in the Admin Panel. On the YubiKey, leave out `--oath-type`; TOTP with a 30-second period is the default.
 
-### 4.10. Scripted enrollment for Yubico OTP and HOTP (single key or bulk)
+### 4.6. Scripted enrollment for Yubico OTP and OATH-HOTP (single key or bulk)
 
-These scripts handle the whole enrollment for each key. They program the YubiKey with ykman, import the token into Duo through the Admin API, and attach it to the user. You choose the method once: Yubico OTP (section 3), OATH-HOTP in the OATH application (4.3), or OATH-HOTP in an OTP slot (4.4).
+These scripts handle the whole enrollment for each key. They program the YubiKey with ykman, import the token into Duo through the Admin API, and attach it to the user. You choose the method once: Yubico OTP (section 3), OATH-HOTP touch-to-type (4.2) or OATH-HOTP in Yubico Authenticator (4.3).
 
 **Before you start:**
 
 - You need an Admin API application with **Grant resource - Read** and **Grant resource - Write** (setup steps in 6.3).
 - ykman 5.x must be on the PATH. The Python script also needs `pip install duo_client`.
 - Run the scripts from your working folder; the results CSV is written there.
-- The scripts can't answer ykman prompts. For the HOTP-in-OATH method, the OATH application must not have a password set.
+- The scripts can't answer ykman prompts. For OATH-HOTP in Yubico Authenticator, the OATH application must not have a password set.
 - To program keys on an NFC reader instead of USB, set the reader variable (`$Reader` or `READER`) to part of the reader's name. The prompts then ask you to place each key on the reader (see 1.6).
 
 **Scenario 1: one key.** Set the username variable, leave the bulk CSV variable empty, and run the script. When it asks, connect only that user's YubiKey and press Enter.
@@ -833,8 +895,8 @@ IKEY = "DIXXXXXXXXXXXXXXXXXX"              # Admin API integration key
 SKEY = ""                                  # Admin API secret key; leave empty to be prompted (recommended)
 API_HOST = "api-xxxxxxxx.duosecurity.com"  # Admin API hostname
 METHOD = "yubico-otp"                      # yubico-otp = Yubico OTP in an OTP slot (Duo type yk)
-                                           # hotp-oath  = OATH-HOTP in the OATH application, read in Yubico Authenticator
-                                           # hotp-slot  = OATH-HOTP in an OTP slot, touch-to-type
+                                           # hotp-slot  = OATH-HOTP touch-to-type (OTP slot)
+                                           # hotp-oath  = OATH-HOTP in Yubico Authenticator (OATH application)
 SLOT = 2                                   # yubico-otp and hotp-slot: 1 = short touch, 2 = long touch
 DIGITS = 6                                 # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 ISSUER = "Duo"                             # hotp-oath: issuer label shown in Yubico Authenticator
@@ -906,7 +968,7 @@ def enroll(admin, username):
         elif METHOD == "hotp-slot":
             ykman(*dev, "otp", "hotp", str(SLOT), b32, "--digits", str(DIGITS), "--force")
         else:
-            raise RuntimeError("METHOD must be yubico-otp, hotp-oath or hotp-slot.")
+            raise RuntimeError("METHOD must be yubico-otp, hotp-slot or hotp-oath.")
         duo_type, token_serial = f"h{DIGITS}", HOTP_SERIAL_FORMAT.format(serial=yk)
         add = admin.add_hotp6_token if DIGITS == 6 else admin.add_hotp8_token
         token = add(serial=token_serial, secret=secret.hex(), counter=0)
@@ -925,8 +987,8 @@ def log(row):
         w.writerow({"timestamp": datetime.datetime.now().isoformat(timespec="seconds"), "method": METHOD, **row})
 
 
-if METHOD not in ("yubico-otp", "hotp-oath", "hotp-slot") or DIGITS not in (6, 8) or SLOT not in (1, 2):
-    sys.exit("Check METHOD (yubico-otp, hotp-oath, hotp-slot), DIGITS (6 or 8) and SLOT (1 or 2).")
+if METHOD not in ("yubico-otp", "hotp-slot", "hotp-oath") or DIGITS not in (6, 8) or SLOT not in (1, 2):
+    sys.exit("Check METHOD (yubico-otp, hotp-slot, hotp-oath), DIGITS (6 or 8) and SLOT (1 or 2).")
 if BULK_CSV:
     with open(BULK_CSV, newline="") as f:
         usernames = [r["username"].strip() for r in csv.DictReader(f) if r.get("username", "").strip()]
@@ -972,8 +1034,8 @@ $DuoIkey          = 'DIXXXXXXXXXXXXXXXXXX'           # Admin API integration key
 $DuoSkey          = ''                               # Admin API secret key; leave empty to be prompted (recommended)
 $DuoApiHost       = 'api-xxxxxxxx.duosecurity.com'   # Admin API hostname
 $Method           = 'YubicoOTP'                      # YubicoOTP = Yubico OTP in an OTP slot (Duo type yk)
-                                                     # HotpOath  = OATH-HOTP in the OATH application, read in Yubico Authenticator
-                                                     # HotpSlot  = OATH-HOTP in an OTP slot, touch-to-type
+                                                     # HotpSlot  = OATH-HOTP touch-to-type (OTP slot)
+                                                     # HotpOath  = OATH-HOTP in Yubico Authenticator (OATH application)
 $Slot             = 2                                # YubicoOTP and HotpSlot: 1 = short touch, 2 = long touch
 $Digits           = 6                                # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 $Issuer           = 'Duo'                            # HotpOath: issuer label shown in Yubico Authenticator
@@ -987,8 +1049,8 @@ $BulkCsv          = ''                               # bulk mode: CSV file with 
 $ResultsCsv       = '.\duo-enrollment-results.csv'   # log of what was done (no secrets); appended on every run
 # ------------------
 
-if (($Method -notin 'YubicoOTP', 'HotpOath', 'HotpSlot') -or ($Digits -notin 6, 8) -or ($Slot -notin 1, 2)) {
-    throw 'Check $Method (YubicoOTP, HotpOath, HotpSlot), $Digits (6 or 8) and $Slot (1 or 2).'
+if (($Method -notin 'YubicoOTP', 'HotpSlot', 'HotpOath') -or ($Digits -notin 6, 8) -or ($Slot -notin 1, 2)) {
+    throw 'Check $Method (YubicoOTP, HotpSlot, HotpOath), $Digits (6 or 8) and $Slot (1 or 2).'
 }
 if (-not $DuoSkey) {
     $secure = Read-Host 'Admin API secret key' -AsSecureString
@@ -1156,7 +1218,7 @@ foreach ($u in $users) {
 }
 ```
 
-After a run, check the results CSV and confirm the tokens under **Devices → Hardware Tokens**. Then test a sign-in for at least one user (3.6 or 4.7).
+After a run, check the results CSV and confirm the tokens under **Devices → Hardware Tokens**. Then test a sign-in for at least one user (3.7, 4.2.5 or 4.3.4).
 
 ## 5. Enforcing YubiKeys
 
@@ -1295,7 +1357,7 @@ The Admin API can list a user's hardware tokens, then either detach one from tha
 3. Dry run is on by default: they print what they would do and change nothing. Set it to false to make the change.
 4. The secret key variable is empty by default, so the script asks for the key instead of storing it in the file.
 
-Serial values: the serial the token was imported with, for example `YK31234567-OTP` (3.4) or `YK31234567-HOTP` (4.5). Tokens imported with a Public ID as the serial keep it (modhex, for example `vvcccc...`).
+Serial values: the serial the token was imported with, for example `YK31234567-OTP` (3.5) or `YK31234567-HOTP` (4.2.3 or 4.3.2). Tokens imported with a Public ID as the serial keep it (modhex, for example `vvcccc...`).
 
 **Python (Windows, Linux or macOS).** Install Duo's client library once with `pip install duo_client` (on Windows: `py -m pip install duo_client`). Save the script as `remove_duo_otp_token.py` in your working folder and edit the variables. Then run `python3 remove_duo_otp_token.py` from a terminal opened in that folder (on Windows: `py remove_duo_otp_token.py`).
 
@@ -1456,7 +1518,7 @@ Most day-to-day YubiKey work in Duo comes down to five admin actions: delete or 
 | User forgot the key today | Issue a single-use bypass code with a short expiry. Or move the user into a group whose policy temporarily allows another method |
 | Replacement key | The user self-registers a new FIDO2 key. Program new OTP/HOTP secrets and import new tokens. Remove the old credentials |
 | Key moves to another user | Passkeys can't be moved: delete it from the first user and enroll it again. For OTP/HOTP, wipe the slot or account, program new secrets and import a new token |
-| HOTP codes rejected | Resync with three consecutive codes (4.8). Imported TOTP tokens can't be resynced |
+| HOTP codes rejected | Resync with three consecutive codes (4.4). Imported TOTP tokens can't be resynced |
 | User locked out | **Users → Users** → the user → **Unlock** |
 | Temporary exemption | Prefer bypass codes over Bypass status. Bypass status skips MFA and every policy restriction (it's logged) |
 | Suspend a user | Set status to **Disabled**. For users synced from AD, Entra ID or Google, the source directory controls this |

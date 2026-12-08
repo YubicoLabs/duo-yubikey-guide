@@ -12,8 +12,8 @@ IKEY = "DIXXXXXXXXXXXXXXXXXX"              # Admin API integration key
 SKEY = ""                                  # Admin API secret key; leave empty to be prompted (recommended)
 API_HOST = "api-xxxxxxxx.duosecurity.com"  # Admin API hostname
 METHOD = "yubico-otp"                      # yubico-otp = Yubico OTP in an OTP slot (Duo type yk)
-                                           # hotp-oath  = OATH-HOTP in the OATH application, read in Yubico Authenticator
-                                           # hotp-slot  = OATH-HOTP in an OTP slot, touch-to-type
+                                           # hotp-slot  = OATH-HOTP touch-to-type (OTP slot)
+                                           # hotp-oath  = OATH-HOTP in Yubico Authenticator (OATH application)
 SLOT = 2                                   # yubico-otp and hotp-slot: 1 = short touch, 2 = long touch
 DIGITS = 6                                 # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 ISSUER = "Duo"                             # hotp-oath: issuer label shown in Yubico Authenticator
@@ -85,7 +85,7 @@ def enroll(admin, username):
         elif METHOD == "hotp-slot":
             ykman(*dev, "otp", "hotp", str(SLOT), b32, "--digits", str(DIGITS), "--force")
         else:
-            raise RuntimeError("METHOD must be yubico-otp, hotp-oath or hotp-slot.")
+            raise RuntimeError("METHOD must be yubico-otp, hotp-slot or hotp-oath.")
         duo_type, token_serial = f"h{DIGITS}", HOTP_SERIAL_FORMAT.format(serial=yk)
         add = admin.add_hotp6_token if DIGITS == 6 else admin.add_hotp8_token
         token = add(serial=token_serial, secret=secret.hex(), counter=0)
@@ -104,8 +104,8 @@ def log(row):
         w.writerow({"timestamp": datetime.datetime.now().isoformat(timespec="seconds"), "method": METHOD, **row})
 
 
-if METHOD not in ("yubico-otp", "hotp-oath", "hotp-slot") or DIGITS not in (6, 8) or SLOT not in (1, 2):
-    sys.exit("Check METHOD (yubico-otp, hotp-oath, hotp-slot), DIGITS (6 or 8) and SLOT (1 or 2).")
+if METHOD not in ("yubico-otp", "hotp-slot", "hotp-oath") or DIGITS not in (6, 8) or SLOT not in (1, 2):
+    sys.exit("Check METHOD (yubico-otp, hotp-slot, hotp-oath), DIGITS (6 or 8) and SLOT (1 or 2).")
 if BULK_CSV:
     with open(BULK_CSV, newline="") as f:
         usernames = [r["username"].strip() for r in csv.DictReader(f) if r.get("username", "").strip()]

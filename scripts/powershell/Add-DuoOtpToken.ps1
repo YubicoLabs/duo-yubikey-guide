@@ -11,8 +11,8 @@ $DuoIkey          = 'DIXXXXXXXXXXXXXXXXXX'           # Admin API integration key
 $DuoSkey          = ''                               # Admin API secret key; leave empty to be prompted (recommended)
 $DuoApiHost       = 'api-xxxxxxxx.duosecurity.com'   # Admin API hostname
 $Method           = 'YubicoOTP'                      # YubicoOTP = Yubico OTP in an OTP slot (Duo type yk)
-                                                     # HotpOath  = OATH-HOTP in the OATH application, read in Yubico Authenticator
-                                                     # HotpSlot  = OATH-HOTP in an OTP slot, touch-to-type
+                                                     # HotpSlot  = OATH-HOTP touch-to-type (OTP slot)
+                                                     # HotpOath  = OATH-HOTP in Yubico Authenticator (OATH application)
 $Slot             = 2                                # YubicoOTP and HotpSlot: 1 = short touch, 2 = long touch
 $Digits           = 6                                # HOTP code length: 6 or 8 (Duo token type h6 or h8)
 $Issuer           = 'Duo'                            # HotpOath: issuer label shown in Yubico Authenticator
@@ -26,8 +26,8 @@ $BulkCsv          = ''                               # bulk mode: CSV file with 
 $ResultsCsv       = '.\duo-enrollment-results.csv'   # log of what was done (no secrets); appended on every run
 # ------------------
 
-if (($Method -notin 'YubicoOTP', 'HotpOath', 'HotpSlot') -or ($Digits -notin 6, 8) -or ($Slot -notin 1, 2)) {
-    throw 'Check $Method (YubicoOTP, HotpOath, HotpSlot), $Digits (6 or 8) and $Slot (1 or 2).'
+if (($Method -notin 'YubicoOTP', 'HotpSlot', 'HotpOath') -or ($Digits -notin 6, 8) -or ($Slot -notin 1, 2)) {
+    throw 'Check $Method (YubicoOTP, HotpSlot, HotpOath), $Digits (6 or 8) and $Slot (1 or 2).'
 }
 if (-not $DuoSkey) {
     $secure = Read-Host 'Admin API secret key' -AsSecureString
